@@ -8,8 +8,18 @@ use crate::errors::AppError;
 use crate::events::now_rfc3339;
 use crate::security::sha256_hex;
 
-const INITIAL_MIGRATION_VERSION: i64 = 1;
-const INITIAL_MIGRATION_SQL: &str = include_str!("../../migrations/0001_initial.sql");
+const MIGRATIONS: [(i64, &str, &str); 2] = [
+    (
+        1,
+        "0001_initial.sql",
+        include_str!("../../migrations/0001_initial.sql"),
+    ),
+    (
+        2,
+        "0002_provider_catalogue_metadata.sql",
+        include_str!("../../migrations/0002_provider_catalogue_metadata.sql"),
+    ),
+];
 
 /// Expected 13 approved tables from `docs/09-data-storage.md`.
 pub const EXPECTED_TABLES: [&str; 13] = [
@@ -101,7 +111,6 @@ impl StorageService {
             .lock()
             .map_err(|_| AppError::storage("Database mutex poisoned during migration"))?;
 
-        let expected_checksum = sha256_hex(INITIAL_MIGRATION_SQL.as_bytes());
         let tx = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|e| {
@@ -118,18 +127,17 @@ impl StorageService {
         )
         .map_err(|e| AppError::storage(format!("Failed to ensure schema_migrations: {e}")))?;
 
-        let existing_checksum: Option<String> =
-            {
+        for (version, name, sql) in MIGRATIONS {
+            let expected_checksum = sha256_hex(sql.as_bytes());
+            let existing_checksum: Option<String> = {
                 let mut stmt = tx
                     .prepare("SELECT checksum FROM schema_migrations WHERE version = ?1")
                     .map_err(|e| {
                         AppError::storage(format!("Failed to query schema_migrations: {e}"))
                     })?;
-                let mut rows = stmt
-                    .query(params![INITIAL_MIGRATION_VERSION])
-                    .map_err(|e| {
-                        AppError::storage(format!("Failed to execute migration query: {e}"))
-                    })?;
+                let mut rows = stmt.query(params![version]).map_err(|e| {
+                    AppError::storage(format!("Failed to execute migration query: {e}"))
+                })?;
                 if let Some(row) = rows
                     .next()
                     .map_err(|e| AppError::storage(format!("Failed to read migration row: {e}")))?
@@ -142,33 +150,31 @@ impl StorageService {
                 }
             };
 
-        match existing_checksum {
-            Some(found) if found == expected_checksum => {
-                tx.commit().map_err(|e| {
-                    AppError::storage(format!("Failed to commit idempotent migration check: {e}"))
-                })?;
-                Ok(())
-            }
-            Some(_) => Err(AppError::storage(format!(
-                "Migration v{INITIAL_MIGRATION_VERSION} checksum mismatch; aborting safely without modifying schema"
-            ))),
-            None => {
-                tx.execute_batch(INITIAL_MIGRATION_SQL).map_err(|e| {
-                    AppError::storage(format!("Failed to execute 0001_initial.sql: {e}"))
-                })?;
-                tx.execute(
-                    "INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (?1, ?2, ?3)",
-                    params![INITIAL_MIGRATION_VERSION, expected_checksum, now_rfc3339()],
-                )
-                .map_err(|e| {
-                    AppError::storage(format!("Failed to record schema_migrations entry: {e}"))
-                })?;
-                tx.commit().map_err(|e| {
-                    AppError::storage(format!("Failed to commit migration transaction: {e}"))
-                })?;
-                Ok(())
+            match existing_checksum {
+                Some(found) if found == expected_checksum => {}
+                Some(_) => {
+                    return Err(AppError::storage(format!(
+                        "Migration v{version} ({name}) checksum mismatch; aborting safely without modifying schema"
+                    )));
+                }
+                None => {
+                    tx.execute_batch(sql)
+                        .map_err(|e| AppError::storage(format!("Failed to execute {name}: {e}")))?;
+                    tx.execute(
+                        "INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (?1, ?2, ?3)",
+                        params![version, expected_checksum, now_rfc3339()],
+                    )
+                    .map_err(|e| {
+                        AppError::storage(format!("Failed to record schema_migrations entry: {e}"))
+                    })?;
+                }
             }
         }
+
+        tx.commit().map_err(|e| {
+            AppError::storage(format!("Failed to commit migration transaction: {e}"))
+        })?;
+        Ok(())
     }
 
     pub fn recover_orphaned_turns(&self) -> Result<usize, AppError> {
@@ -344,7 +350,7 @@ mod tests {
 
         // 1. Fresh initialization & migration verification
         let (storage, summary) = StorageService::open_and_initialize(&db_file).expect("open db");
-        assert_eq!(summary.migration_version, 1);
+        assert_eq!(summary.migration_version, 2);
         assert_eq!(summary.table_count, 13);
         assert_eq!(summary.index_count, 8);
         assert!(summary.foreign_keys_enabled);
@@ -352,7 +358,7 @@ mod tests {
         assert!(summary.integrity_ok);
         assert_eq!(summary.recovered_orphaned_turns, 0);
 
-        // 2. Verify provider_configs stores no credential/secret column
+        // 2. Verify provider_configs stores no credential/secret column and contains validation_status
         storage
             .with_connection(|conn| {
                 let mut stmt = conn
@@ -367,6 +373,7 @@ mod tests {
                     .iter()
                     .any(|c| c.contains("secret") || c.contains("api_key")));
                 assert!(cols.iter().any(|c| c == "keychain_ref"));
+                assert!(cols.iter().any(|c| c == "validation_status"));
                 Ok(())
             })
             .unwrap();
@@ -421,7 +428,7 @@ mod tests {
         // 4. Reopen database: verify idempotent migration & orphan turn recovery
         let (reopened, summary2) =
             StorageService::open_and_initialize(&db_file).expect("reopen db");
-        assert_eq!(summary2.migration_version, 1);
+        assert_eq!(summary2.migration_version, 2);
         assert_eq!(summary2.recovered_orphaned_turns, 1);
 
         reopened
@@ -429,7 +436,7 @@ mod tests {
                 let mig_count: i64 = conn
                     .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                     .unwrap();
-                assert_eq!(mig_count, 1, "reopening must not duplicate migrations");
+                assert_eq!(mig_count, 2, "reopening must not duplicate migrations");
 
                 let turn_status: String = conn
                     .query_row("SELECT status FROM turns WHERE id = 't1'", [], |r| r.get(0))
@@ -485,5 +492,49 @@ mod tests {
 
         let err = StorageService::open_and_initialize(&db_file);
         assert!(err.is_err(), "tampered migration checksum must be rejected");
+    }
+
+    #[test]
+    fn upgrades_v1_database_to_v2_preserving_existing_rows() {
+        let dir = tempdir().expect("temp dir");
+        let db_file = dir.path().join("upgrade_v1_v2.db");
+
+        // Simulate existing Stage 3 v1 database before v2 migration existed
+        {
+            let conn = Connection::open(&db_file).unwrap();
+            configure_connection(&conn).unwrap();
+            let v1_sql = MIGRATIONS[0].2;
+            let v1_hash = sha256_hex(v1_sql.as_bytes());
+            conn.execute_batch(v1_sql).unwrap();
+            conn.execute(
+                "INSERT INTO schema_migrations (version, checksum, applied_at) VALUES (1, ?1, '2026-12-29T00:00:00Z')",
+                params![v1_hash],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO projects (id, display_name, selected_path, canonical_path, created_at, last_opened_at)
+                 VALUES ('p_existing', 'existing', 'C:/existing', 'C:/existing', '2026-12-29T00:00:00Z', '2026-12-29T00:00:00Z')",
+                [],
+            )
+            .unwrap();
+        }
+
+        let (upgraded, summary) = StorageService::open_and_initialize(&db_file).unwrap();
+        assert_eq!(summary.migration_version, 2);
+        assert!(summary.integrity_ok);
+
+        upgraded
+            .with_connection(|conn| {
+                let count: i64 = conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM projects WHERE id = 'p_existing'",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(count, 1);
+                Ok(())
+            })
+            .unwrap();
     }
 }

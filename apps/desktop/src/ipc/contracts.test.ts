@@ -3,6 +3,8 @@ import domainEnumsFixture from "../../../../fixtures/contracts/domain_enums.json
 import errorEnvelopeFixture from "../../../../fixtures/contracts/error_envelope.json";
 import eventEnvelopeFixture from "../../../../fixtures/contracts/event_envelope.json";
 import projectOpenFixture from "../../../../fixtures/contracts/project_open.json";
+import providerListFixture from "../../../../fixtures/contracts/provider_list.json";
+import providerModelsFixture from "../../../../fixtures/contracts/provider_models.json";
 import { isErrorEnvelope, isValidEventEnvelope, subscribeFoundationEvents } from "./client";
 import {
   FOUNDATION_EVENT_CHANNEL,
@@ -11,7 +13,9 @@ import {
   type AgentMode,
   type PatchStatus,
   type ProjectOpenResponse,
+  type ProviderCatalogueResponse,
   type ProviderId,
+  type ProviderSelectionResponse,
   type SessionStatus,
   type TurnStatus,
 } from "../types/ipc";
@@ -83,6 +87,17 @@ describe("IPC Contract Alignment & Golden Fixtures", () => {
     expect(typedProjectOpen.project.display_name).toBe("fixture-project");
     expect(typedProjectOpen.git_status.availability).toBe("repository");
     expect(typedProjectOpen.git_status.branch).toBe("main");
+
+    const typedProviderList: ProviderSelectionResponse =
+      providerListFixture as ProviderSelectionResponse;
+    expect(typedProviderList.providers[0]?.provider_id).toBe("anthropic");
+    expect(typedProviderList.providers[0]?.validation_status).toBe("validated");
+    expect(typedProviderList.credential_store_backend).toBe("Windows Credential Manager");
+
+    const typedModels: ProviderCatalogueResponse =
+      providerModelsFixture as ProviderCatalogueResponse;
+    expect(typedModels.provider_id).toBe("openrouter");
+    expect(typedModels.models[0]?.discovery_source).toBe("hybrid");
   });
 
   it("deduplicates repeated event_id deliveries and cleans up listener", async () => {

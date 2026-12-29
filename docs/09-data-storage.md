@@ -207,6 +207,12 @@ CREATE INDEX IF NOT EXISTS idx_approvals_session_turn_status
     ON approvals(session_id, turn_id, status);
 ```
 
+### Migration v0002 (`0002_provider_catalogue_metadata.sql` — Slice 3)
+Preserves `0001_initial.sql` verbatim (checksum verified on every boot) and extends non-secret BYOK and hybrid catalogue metadata:
+- `provider_configs`: adds `validation_status` (`not_configured`..`unknown_error`), `validation_message`, and `validated_at`; initializes `fake` (`FakeProvider (Offline Test)`, `validated`), `anthropic`, `openrouter`, `openai`, and `google` rows without raw secrets.
+- `model_cache`: adds `supports_vision`, `supports_reasoning`, `discovery_source` (`curated` | `live` | `hybrid`), and `is_available`.
+- Multi-version runner (`storage/mod.rs`) applies migrations `1..=2` atomically, verifies SHA-256 checksums across reopens, and preserves existing `settings` (`selected_provider`, `selected_model_by_provider`, `active_project_id`).
+
 ### Transaction Boundaries & Connection Configuration
 - Every connection opens with `PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;`.
 - All multi-table writes (`session_delete`, `turn_start`, `patch_propose`, `approval_resolve`, `startup_orphan_recovery`) execute inside explicit `BEGIN IMMEDIATE` SQLite transactions and commit before awaiting network or process I/O.

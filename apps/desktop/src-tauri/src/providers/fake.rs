@@ -6,12 +6,14 @@ use async_trait::async_trait;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use crate::credentials::SecretString;
 use crate::domain::ProviderId;
 use crate::errors::{AppError, ErrorCode};
 
+use super::curated::curated_models_for_provider;
 use super::{
-    ChatProvider, ConnectionStatus, ModelInfo, ProviderRequest, ProviderStreamEvent, StopReason,
-    ToolCallRequest, UsageStats,
+    ChatProvider, ConnectionStatus, ModelInfo, ProviderCapabilities, ProviderConnectionState,
+    ProviderRequest, ProviderStreamEvent, StopReason, ToolCallRequest, UsageStats,
 };
 
 /// Scriptable deterministic fixtures supported by `FakeProvider` without external network calls.
@@ -95,21 +97,36 @@ impl ChatProvider for FakeProvider {
         "FakeProvider (Offline Test)"
     }
 
-    async fn list_models(&self) -> Result<Vec<ModelInfo>, AppError> {
-        Ok(vec![ModelInfo {
-            provider_id: ProviderId::Fake,
-            model_id: "fake-deterministic-v1".to_string(),
-            display_name: "Fake Deterministic v1 (Test Only)".to_string(),
-            context_window: Some(32_000),
-            supports_tools: true,
+    fn capabilities(&self) -> ProviderCapabilities {
+        ProviderCapabilities {
+            supports_live_model_discovery: false,
+            supports_tool_calling: true,
             supports_streaming: true,
-        }])
+            requires_credential: false,
+            is_test_only: true,
+            discovery_note: "Offline deterministic test provider with curated mock models only.",
+            privacy_disclosure:
+                "No external network traffic; runs strictly offline for automated testing.",
+        }
     }
 
-    async fn test_connection(&self) -> Result<ConnectionStatus, AppError> {
+    async fn list_models(
+        &self,
+        _secret: Option<&SecretString>,
+        _cancel: CancellationToken,
+    ) -> Result<Vec<ModelInfo>, AppError> {
+        Ok(curated_models_for_provider(ProviderId::Fake))
+    }
+
+    async fn test_connection(
+        &self,
+        _secret: Option<&SecretString>,
+        _cancel: CancellationToken,
+    ) -> Result<ConnectionStatus, AppError> {
         Ok(ConnectionStatus {
             ok: true,
             provider_id: ProviderId::Fake,
+            state: ProviderConnectionState::Validated,
             message: "FakeProvider ready offline (no network requests)".to_string(),
         })
     }
@@ -117,6 +134,7 @@ impl ChatProvider for FakeProvider {
     async fn stream(
         &self,
         request: ProviderRequest,
+        _secret: Option<&SecretString>,
         cancel: CancellationToken,
     ) -> Result<mpsc::Receiver<Result<ProviderStreamEvent, AppError>>, AppError> {
         let scenario = self.pop_or_default(&request.prompt);
@@ -244,6 +262,11 @@ mod tests {
             model_id: "fake-deterministic-v1".into(),
             mode: AgentMode::Plan,
             prompt: "hello".into(),
+            system_prompt: None,
+            messages: Vec::new(),
+            tools: Vec::new(),
+            max_output_tokens: None,
+            temperature_tenths: None,
             timeout_ms,
         }
     }
@@ -252,8 +275,19 @@ mod tests {
     async fn fake_provider_normal_streaming_tool_usage_error_timeout_and_cancel() {
         let fp = FakeProvider::new();
         assert_eq!(fp.provider_id(), ProviderId::Fake);
-        assert!(fp.test_connection().await.unwrap().ok);
-        assert_eq!(fp.list_models().await.unwrap().len(), 1);
+        assert!(
+            fp.test_connection(None, CancellationToken::new())
+                .await
+                .unwrap()
+                .ok
+        );
+        assert_eq!(
+            fp.list_models(None, CancellationToken::new())
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
 
         // 1. Normal + Usage
         fp.enqueue(FakeScenario::Normal {
@@ -265,7 +299,7 @@ mod tests {
             },
         });
         let mut rx = fp
-            .stream(sample_request(1000), CancellationToken::new())
+            .stream(sample_request(1000), None, CancellationToken::new())
             .await
             .unwrap();
         let mut got_text = false;
@@ -290,7 +324,7 @@ mod tests {
             },
         });
         let mut rx = fp
-            .stream(sample_request(1000), CancellationToken::new())
+            .stream(sample_request(1000), None, CancellationToken::new())
             .await
             .unwrap();
         let mut acc = String::new();
@@ -314,7 +348,7 @@ mod tests {
             },
         });
         let mut rx = fp
-            .stream(sample_request(1000), CancellationToken::new())
+            .stream(sample_request(1000), None, CancellationToken::new())
             .await
             .unwrap();
         let mut saw_tool = false;
@@ -334,7 +368,7 @@ mod tests {
             retryable: true,
         });
         let mut rx = fp
-            .stream(sample_request(1000), CancellationToken::new())
+            .stream(sample_request(1000), None, CancellationToken::new())
             .await
             .unwrap();
         let err = rx.recv().await.unwrap().unwrap_err();
@@ -343,7 +377,7 @@ mod tests {
         // 5. Timeout
         fp.enqueue(FakeScenario::SimulatedTimeout { delay_ms: 5 });
         let mut rx = fp
-            .stream(sample_request(5), CancellationToken::new())
+            .stream(sample_request(5), None, CancellationToken::new())
             .await
             .unwrap();
         let timeout_err = rx.recv().await.unwrap().unwrap_err();
@@ -361,7 +395,7 @@ mod tests {
         });
         let cancel = CancellationToken::new();
         let mut rx = fp
-            .stream(sample_request(1000), cancel.clone())
+            .stream(sample_request(1000), None, cancel.clone())
             .await
             .unwrap();
         cancel.cancel();

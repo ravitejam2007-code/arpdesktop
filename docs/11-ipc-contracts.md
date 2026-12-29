@@ -12,7 +12,7 @@
 
 > **Stage 1 Reconciliation (2026-12-29):** Expanded from the original `23`-command baseline to `29` typed commands by adding `session_rename`, `session_delete`, `session_set_mode`, `session_set_model`, `session_compact`, and `patch_revert`, plus typed `approval_resolve` action-hash discrimination (`apply_patch`, `revert_patch`, `run_command`).
 >
-> **Slice 2 Registered Status (2026-12-29):** `project_open`, `project_get_active`, `project_close`, and `project_get_git_status` are implemented and registered alongside Stage 3 diagnostic commands (`foundation_health_check`, `foundation_trigger_roundtrip_event`), verified against `fixtures/contracts/project_open.json`. Per Tauri 2 parameter binding defaults, frontend `invoke` wrappers pass `camelCase` parameter keys (`selectedPath`, `projectId`) while JSON response payloads deserialize as `snake_case`. The remaining `25` commands stay unregistered until Slices 3–8.
+> **Slice 2–3 Registered Status (2026-12-29):** `11` of the `29` contract commands (`project_open`, `project_get_active`, `project_close`, `project_get_git_status`, `provider_list`, `provider_save_credential`, `provider_delete_credential`, `provider_test_connection`, `provider_list_models`, `settings_get`, `settings_update`) plus `2` Stage 3 diagnostic commands (`foundation_health_check`, `foundation_trigger_roundtrip_event`) are implemented and registered, verified against `fixtures/contracts/{project_open,provider_list,provider_models}.json`. Per Tauri 2 parameter binding defaults, frontend `invoke` wrappers pass `camelCase` parameter keys (`selectedPath`, `projectId`, `providerId`, `apiKey`, `forceRefresh`) while JSON response payloads deserialize as `snake_case`. The remaining `18` commands stay unregistered until Slices 4–8.
 
 | Command | Request | Response |
 |---|---|---|
@@ -30,11 +30,11 @@
 | `session_set_mode` | Session ID, `AgentMode` (`Plan` \| `Build`) | Updated mode persisted atomically; rejects mid-turn race conditions. |
 | `session_set_model` | Session ID, `ProviderId`, `model_id` | Updated active session provider/model validated against hybrid catalogue. |
 | `session_compact` | Session ID | Stored non-destructive summary record (`session_summaries`) + usage/cloud notice. |
-| `provider_list` | None | Provider configured-state metadata (never raw credentials). |
-| `provider_save_credential` | `ProviderId` + credential value (transient) | Saved/masked status + OS keychain reference, never raw key. |
-| `provider_delete_credential` | `ProviderId` | Removed status (clears OS credential and SQLite metadata ref). |
-| `provider_test_connection` | `ProviderId` | Typed connection validation result. |
-| `provider_list_models` | `ProviderId`, optional `refresh: bool` | Hybrid curated + cached/live model IDs, context windows, and capabilities. |
+| `provider_list` *(Implemented — Slice 3)* | None | `ProviderListResponse` (`providers`, `selected_provider`, `selected_models_by_provider`, `credential_store_backend` — never raw credentials). |
+| `provider_save_credential` *(Implemented — Slice 3)* | `{ providerId, apiKey }` (transient) | `ProviderConfigSummary` (masked `wincred:` reference, resets validation to `credential_saved`, never raw key). |
+| `provider_delete_credential` *(Implemented — Slice 3)* | `{ providerId }` | `ProviderConfigSummary` (clears OS credential and SQLite metadata ref cleanly). |
+| `provider_test_connection` *(Implemented — Slice 3)* | `{ providerId }` | `ProviderTestResponse` (`provider`, `checked_at` — normalized auth/credit/rate-limit/network status). |
+| `provider_list_models` *(Implemented — Slice 3)* | `{ providerId, forceRefresh? }` | `ProviderCatalogueResponse` (hybrid curated + cached/live model IDs, context windows, and capabilities). |
 | `context_search` | Project ID, query, filters | Bounded candidate files/dirs with exclusion reasons. |
 | `context_resolve` | Project ID, context refs | Validated reference metadata + version hashes. |
 | `approval_resolve` | `approval_id`, `action_hash`, decision (`Approve` \| `Reject`) | Updated approval + executed/rejected action state (`apply_patch`, `revert_patch`, or `run_command`). |
@@ -42,8 +42,8 @@
 | `patch_apply` | `patch_id`, `approval_id`, `action_hash` | `Applied` / `Stale` / `Failed` result after preimage hash recheck. |
 | `patch_reject` | `patch_id` | `Rejected` state. |
 | `patch_revert` | `patch_id`, `approval_id`, `action_hash` | `Reverted` / `Stale` / `Failed` result after postimage hash recheck. |
-| `settings_get` | None | Non-secret settings. |
-| `settings_update` | Typed settings patch | Saved non-secret settings. |
+| `settings_get` *(Implemented — Slice 3)* | None | `AppSettingsSummary` (`selected_provider`, `selected_models_by_provider`, `active_project_id`, `updated_at`). |
+| `settings_update` *(Implemented — Slice 3)* | `{ patch }` (`SettingsUpdatePatch`) | `AppSettingsSummary` (validated non-secret settings). |
 | `diagnostics_export` | Explicitly confirmed options | Redacted archive path + inspectable contents summary. |
 
 Do not expose generic `fs_read_any_path` or `run_arbitrary_shell` APIs. `patch_apply`, `patch_revert`, and `run_command` execution require a valid persisted `approval_id` + matching `action_hash` in `Build` mode (`Plan` mode rejects them with `permission_denied`).

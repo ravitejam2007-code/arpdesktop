@@ -102,7 +102,7 @@ AppRoot (ErrorBoundary, KeyboardShortcutProvider, AppStateProvider)
 - Render path, branch and status from backend truth.
 - Preserve draft when palette/settings open.
 
-**Acceptance:** user can select project/mode/provider/model and submit; UI state matches backend. *(Slice 2 Completed 2026-12-29: implemented `HomeScreen`, `BrandWordmark`, `PromptComposer`, `ComposerTextarea`, `ContextChipsBar`, `ModeSegmentedControl`, provisional `ProviderSelector`/`ModelSelector`, `SendStopButton`, `WorkspaceMetadataBar`, `ProjectSelector`, `GitBranchIndicator`, `GitStatusIndicator`, `useWorkspaceState`, and `Ctrl+Shift+D` `FoundationDiagnosticsModal`; `11/11` Vitest tests, strict TS/lint/format/Vite build, and live resize checks verified. Provider/model actions, `+`, `/`, `@`, and prompt dispatch remain clearly labeled Slice 2 provisional placeholders until Slices 3–6.)*
+**Acceptance:** user can select project/mode/provider/model and submit; UI state matches backend. *(Slice 2 Completed 2026-12-29; Slice 3 Completed 2026-12-29: replaced provisional selectors with live `ProviderSelector` separating BYOK cloud providers from `FakeProvider (Offline Test)`, searchable capability `ModelSelector` with refresh & SQLite offline fallback, and `useProviderState` stale async sequence guards; `provisionalModels.ts` removed. `+`, `/`, `@`, and prompt dispatch remain provisional placeholders until Slices 4–6.)*
 
 ### FE-2 — Conversation screen
 - Build compact header with task title, status, usage, `/compact` indicator and `Ctrl+K` hint.
@@ -134,8 +134,8 @@ AppRoot (ErrorBoundary, KeyboardShortcutProvider, AppStateProvider)
 **Acceptance:** five v1 commands work; focus returns to previous control.
 
 ### FE-5 — Provider, context and diff UI
-- Provider form with reveal/hide, test and clear saved-key actions.
-- Never retain raw key in global state, browser storage or analytics.
+- Provider form with reveal/hide, test and clear saved-key actions. *(Completed 2026-12-29 in `ProviderSettingsDialog.tsx`: masked `wincred:` indicator, transient key input cleared immediately after submit/close, `Show`/`Hide` reveal toggle, `Test connection`, inline `Confirm remove`, focus trap & `Escape` focus restore, BYOK billing/privacy disclosures, `ProviderSettingsDialog.test.tsx` Vitest coverage, and live Windows Credential Manager + desktop UIA verification.)*
+- Never retain raw key in global state, browser storage or analytics. *(Verified empty `localStorage`/`sessionStorage` and masked `wincred:` IPC status.)*
 - Context list shows path/type and exclusion reason.
 - Diff view shows line numbers, additions/deletions, file tabs and loading/error states.
 

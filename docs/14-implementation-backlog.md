@@ -56,16 +56,16 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 4 — Providers and secrets (PROV)
 
-- [ ] PROV-001 Implement fake provider (`FakeProvider`) and shared contract suite.
-- [ ] PROV-002 Implement OS credential storage abstraction (Windows Credential Manager).
-- [ ] PROV-003 Add credential save/test/delete commands.
-- [ ] PROV-004 Build provider settings UI.
-- [ ] PROV-005 Implement `AnthropicProvider` (first real provider).
-- [ ] PROV-006 Add hybrid model catalogue/capabilities contract (`model_cache`).
-- [ ] PROV-007 Add `OpenRouterProvider`, `OpenAIProvider` and `GeminiProvider` adapters.
-- [ ] PROV-008 Add provider error/retry/cancel tests.
+- [x] PROV-001 Implement fake provider (`FakeProvider`) and shared contract suite. *(Completed 2026-12-29: offline `FakeProvider` supporting normal, streaming, tool-call, usage, error, timeout, and cancellation scenarios cleanly separated under `FakeProvider (Offline Test)`.)*
+- [x] PROV-002 Implement OS credential storage abstraction (Windows Credential Manager). *(Completed 2026-12-29: `CredentialStore` trait + `SecretString` wrapping `zeroize::Zeroizing<String>` + `WindowsCredentialStore` via `keyring` `3.6.3` `windows-native`, verified with real Windows Credential Manager `CredWriteW`/`CredReadW`/`CredDeleteW` roundtrip and zero DB/WAL/UI secret leak.)*
+- [x] PROV-003 Add credential save/test/delete commands. *(Completed 2026-12-29: `provider_list`, `provider_save_credential`, `provider_delete_credential`, `provider_test_connection`, `provider_list_models`, `settings_get`, `settings_update` registered and aligned with golden JSON fixtures in `contracts.test.ts`.)*
+- [x] PROV-004 Build provider settings UI. *(Completed 2026-12-29: `ProviderSettingsDialog`, live `ProviderSelector`, searchable capability `ModelSelector`, focus trap/restore, Show/Hide transient input, `Confirm remove`, `useProviderState` race guards, obsolete `provisionalModels.ts` removed, Vitest & live UIA verified.)*
+- [ ] PROV-005 Implement `AnthropicProvider` (first real provider). *(Implementation & deterministic local mock-HTTP/SSE/tool-call/error/cancel tests completed 2026-12-29; live cloud `api.anthropic.com` smoke test pending user-supplied API key & explicit authorization.)*
+- [x] PROV-006 Add hybrid model catalogue/capabilities contract (`model_cache`). *(Completed 2026-12-29: migration `0002_provider_catalogue_metadata.sql`, curated baseline metadata, live merge/dedup/deprecation flags, and offline SQLite cache restart persistence.)*
+- [ ] PROV-007 Add `OpenRouterProvider`, `OpenAIProvider` and `GeminiProvider` adapters. *(All three adapters implemented & deterministic local mock-HTTP/SSE/error/credit/safety/deprecation/cancel tests passed 2026-12-29; live cloud API smoke tests pending user-supplied API keys & explicit authorization.)*
+- [x] PROV-008 Add provider error/retry/cancel tests. *(Completed 2026-12-29: fragmented UTF-8/SSE frames, partial JSON tool accumulation, 401/402/403/429/5xx normalization, Gemini safety blocks, timeouts, cancellation, and log/error secret redaction verified.)*
 
-**Gate E:** `FakeProvider` and `AnthropicProvider` + remaining providers pass; raw key never enters frontend/logs/database.
+**Gate E (Partially Completed — 2026-12-29):** `FakeProvider`, OS Windows Credential Manager lifecycle (`Save`/`Update`/Restart/`Confirm remove`), `ProviderSettingsDialog`, live `ProviderSelector`/`ModelSelector`, hybrid SQLite `model_cache`, and deterministic mock-HTTP adapter suites for `AnthropicProvider`, `OpenRouterProvider`, `OpenAIProvider`, and `GeminiProvider` pass cleanly with zero raw credential leaks. **Live external cloud provider API smoke verification remains pending explicit user authorization and user-supplied API keys.**
 
 ## Phase 5 — Session and streaming (SESS)
 

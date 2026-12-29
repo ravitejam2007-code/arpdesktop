@@ -49,7 +49,7 @@ pub async fn foundation_health_check(
 ) -> Result<FoundationHealthReport, ErrorEnvelope> {
     let fake_status = state
         .fake_provider
-        .test_connection()
+        .test_connection(None, tokio_util::sync::CancellationToken::new())
         .await
         .map_err(ErrorEnvelope::from)?;
 
@@ -79,6 +79,13 @@ pub async fn foundation_health_check(
             "project_get_active".to_string(),
             "project_close".to_string(),
             "project_get_git_status".to_string(),
+            "provider_list".to_string(),
+            "provider_save_credential".to_string(),
+            "provider_delete_credential".to_string(),
+            "provider_test_connection".to_string(),
+            "provider_list_models".to_string(),
+            "settings_get".to_string(),
+            "settings_update".to_string(),
         ],
         planned_command_count: PLANNED_IPC_COMMANDS.len(),
         planned_event_count: PLANNED_EVENT_KINDS.len(),
@@ -86,8 +93,9 @@ pub async fn foundation_health_check(
             least_privilege_capabilities: true,
             csp_configured: true,
             redacted_logging_enabled: true,
-            credential_architecture: "Windows Credential Manager (Slice 3 integration pending)"
-                .to_string(),
+            credential_architecture:
+                "Windows Credential Manager (ARPCODE/provider:<id>; zero SQLite secrets)"
+                    .to_string(),
         },
     })
 }

@@ -2,7 +2,7 @@
   "project": "ARPCODE Desktop",
   "prepared": "2026-12-25",
   "updated": "2026-12-29",
-  "status": "Stage 0/1/2/3 committed locally (9838511, d96ddad, 98b04ab, 17dca5e); Stage 4 Slice 2 Home Screen & Workspace Management (HOME-001..007, Gate D) implemented and verified — awaiting Gate D commit & Slice 3 approval",
+  "status": "Stage 0–4 Slice 2 committed locally on main (9838511, d96ddad, 98b04ab, 17dca5e, a7129f5); Stage 4 Slice 3 BYOK Provider Management implemented and verified offline/mock-HTTP/Windows Credential Manager/desktop — Gate E partially completed pending authorized live cloud API smoke verification",
   "documents": [
     "README.md",
     "docs/00-project-charter.md",
@@ -36,6 +36,9 @@
     "docs/audits/REQUIREMENT_TRACEABILITY_MATRIX.md",
     "docs/audits/STAGE_3_FOUNDATION_SCREENSHOT.png",
     "docs/audits/SLICE_2_HOME_SCREEN.png",
+    "docs/audits/SLICE_3_PROVIDER_SETTINGS.png",
+    "docs/audits/SLICE_3_MODEL_SELECTOR.png",
+    "docs/audits/SLICE_3_PROVIDER_STATUS.png",
     "docs/references/01-home-screen.png",
     "docs/references/02-conversation-screen.png",
     "docs/references/03-command-palette.png"

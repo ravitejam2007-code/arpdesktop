@@ -1,0 +1,33 @@
+{
+  "providers": [
+    {
+      "provider_id": "anthropic",
+      "display_name": "Anthropic",
+      "has_credential": true,
+      "keychain_ref": "wincred:ARPCODE/provider:anthropic",
+      "default_model_id": "claude-sonnet-4-5-20250929",
+      "enabled": true,
+      "validation_status": "validated",
+      "validation_message": "Validated Anthropic API key via GET /v1/models.",
+      "validated_at": "2026-12-29T12:00:00Z",
+      "updated_at": "2026-12-29T12:00:00Z",
+      "capabilities": {
+        "supports_live_model_discovery": true,
+        "supports_tool_calling": true,
+        "supports_streaming": true,
+        "requires_credential": true,
+        "is_test_only": false,
+        "discovery_note": "Supports live model discovery via GET /v1/models merged with curated capability metadata.",
+        "privacy_disclosure": "Prompts and attached context are sent over HTTPS directly to Anthropic Messages API when you submit a request."
+      }
+    }
+  ],
+  "settings": {
+    "selected_provider": "anthropic",
+    "selected_model_id": "claude-sonnet-4-5-20250929",
+    "selected_models_by_provider": {
+      "anthropic": "claude-sonnet-4-5-20250929"
+    }
+  },
+  "credential_store_backend": "Windows Credential Manager"
+}

@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026 (Slice 2 Gate D Completed: 29 December 2026)  
-**Status:** Stage 0/1/2/3 committed locally (`9838511`, `d96ddad`, `98b04ab`, `17dca5e`); Stage 4 Slice 2 Home Screen & Workspace Management (`HOME-001`–`HOME-007`, Gate D) implemented & verified — awaiting user review, commit approval, and Slice 3 authorization.
+**Prepared:** 25 December 2026 (Slice 3 Gate E Partial Implementation/Verification: 29 December 2026)  
+**Status:** Stage 0–4 Slice 2 committed locally on `main` (`9838511`, `d96ddad`, `98b04ab`, `17dca5e`, `a7129f5`); Stage 4 Slice 3 AI Provider Management & BYOK Integration (`PROV-001`–`PROV-008` code + offline/mock-HTTP/Windows Credential Manager/desktop UI verification) complete — **Gate E partially completed** (live cloud API smoke verification pending user-supplied keys and explicit authorization; awaiting user review and commit approval).
 
 ## Purpose
 

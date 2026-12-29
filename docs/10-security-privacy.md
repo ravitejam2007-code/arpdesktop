@@ -40,14 +40,15 @@
 
 ## 4. Credential policy
 
-- Store keys only in OS-native credential store (Windows Credential Manager on Windows 10/11 under service target `ARPCODE` and provider key name `provider:<provider_id>` behind a `CredentialStore` trait).
-- Frontend gets configured/masked status, never saved raw key.
-- SQLite `provider_configs` stores metadata and keychain reference only.
-- Redact `Authorization`, `x-api-key`, Bearer tokens and provider-specific headers from logs, errors and crash exports.
+- Store keys only in OS-native credential store (Windows Credential Manager on Windows 10/11 under service target `ARPCODE` and provider key name `provider:<provider_id>` behind a `CredentialStore` trait backed by `keyring` `3.6.3` `windows-native` and `SecretString` wrapping `zeroize::Zeroizing<String>`).
+- Frontend gets configured/masked status (`wincred:ARPCODE/provider:<provider_id>`), never saved raw key; transient input state is cleared immediately on submit/close/unmount.
+- SQLite `provider_configs` stores non-secret validation metadata and keychain reference only (`0002_provider_catalogue_metadata.sql`).
+- HTTP transport (`ProviderHttpClient`) uses Windows Schannel TLS (`reqwest` `0.13.5`, `redirect::Policy::none()`, connect/request timeouts, `CancellationToken`), sends Gemini API keys exclusively via `x-goog-api-key` header (never URL query parameters), and restricts endpoints to official Anthropic, OpenRouter, OpenAI, and Google hosts.
+- Redact `Authorization`, `x-api-key`, `x-goog-api-key`, Bearer tokens and provider-specific headers from logs, errors and crash exports.
 - Never pass stored key to project process environment.
-- Never send key to fallback provider.
-- Explicit add/validate/replace/remove flows.
-- Scan logs, DB, crash exports and UI snapshots using canary test secrets.
+- Never send key to fallback provider or automatically initiate external API traffic on startup/provider switch.
+- Explicit add/validate/replace/remove flows (with explicit inline UI confirmation before deletion; metadata updates avoid silently masking OS credential deletion failures).
+- Scan logs, SQLite DB + WAL, crash exports and UI snapshots using canary test secrets (verified clean in Rust tests and live Slice 3 Windows Credential Manager desktop run).
 
 ## 5. Permission policy
 

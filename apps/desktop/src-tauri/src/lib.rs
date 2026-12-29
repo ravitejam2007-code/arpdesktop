@@ -1,5 +1,6 @@
 pub mod app_state;
 pub mod commands;
+pub mod credentials;
 pub mod domain;
 pub mod errors;
 pub mod events;
@@ -10,10 +11,17 @@ pub mod storage;
 pub mod workspace;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
 
 use app_state::AppState;
+use credentials::WindowsCredentialStore;
+use providers::transport::ProviderHttpClient;
+use providers::{
+    AnthropicProvider, ChatProvider, FakeProvider, GeminiProvider, OpenAIProvider,
+    OpenRouterProvider, ProviderManager,
+};
 use security::init_redacted_logging;
 use storage::StorageService;
 use workspace::ProjectService;
@@ -36,6 +44,21 @@ pub fn run() {
             let projects = ProjectService::new(storage.clone())
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
 
+            let http =
+                ProviderHttpClient::new().map_err(|e| std::io::Error::other(e.to_string()))?;
+            let fake_provider = FakeProvider::new();
+            let cred_store: Arc<dyn credentials::CredentialStore> =
+                Arc::new(WindowsCredentialStore::default());
+            let adapters: Vec<Arc<dyn ChatProvider>> = vec![
+                Arc::new(AnthropicProvider::new(http.clone())),
+                Arc::new(OpenRouterProvider::new(http.clone())),
+                Arc::new(OpenAIProvider::new(http.clone())),
+                Arc::new(GeminiProvider::new(http)),
+                Arc::new(fake_provider.clone()),
+            ];
+            let providers = ProviderManager::new(storage.clone(), cred_store, adapters)
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+
             tracing::info!(
                 migration_version = db_summary.migration_version,
                 table_count = db_summary.table_count,
@@ -45,7 +68,14 @@ pub fn run() {
             );
 
             let version = app.package_info().version.to_string();
-            app.manage(AppState::new(version, storage, db_summary, projects));
+            app.manage(AppState::new(
+                version,
+                storage,
+                db_summary,
+                projects,
+                providers,
+                fake_provider,
+            ));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -55,6 +85,13 @@ pub fn run() {
             commands::project::project_get_active,
             commands::project::project_close,
             commands::project::project_get_git_status,
+            commands::provider::provider_list,
+            commands::provider::provider_save_credential,
+            commands::provider::provider_delete_credential,
+            commands::provider::provider_test_connection,
+            commands::provider::provider_list_models,
+            commands::provider::settings_get,
+            commands::provider::settings_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ARPCODE Tauri application");

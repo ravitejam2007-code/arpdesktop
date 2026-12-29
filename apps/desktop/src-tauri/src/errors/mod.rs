@@ -41,7 +41,7 @@ pub struct ErrorEnvelope {
 }
 
 /// Internal Rust application error converted to a redacted `ErrorEnvelope` at IPC boundaries.
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 #[error("{code:?}: {message}")]
 pub struct AppError {
     pub code: ErrorCode,
@@ -86,6 +86,10 @@ impl AppError {
 
     pub fn timeout(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::Timeout, message, true)
+    }
+
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::InternalError, message, false)
     }
 
     pub fn to_envelope(&self) -> ErrorEnvelope {

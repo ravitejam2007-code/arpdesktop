@@ -93,6 +93,48 @@ describe("App Root & Isolated Foundation Diagnostics", () => {
           recent_projects: [],
         };
       }
+      if (cmd === "provider_list") {
+        return {
+          providers: [
+            {
+              provider_id: "anthropic",
+              display_name: "Anthropic",
+              has_credential: false,
+              keychain_ref: null,
+              default_model_id: "claude-sonnet-4-5-20250929",
+              enabled: true,
+              validation_status: "not_configured",
+              validation_message: null,
+              validated_at: null,
+              updated_at: "2026-12-29T10:30:00Z",
+              capabilities: {
+                supports_live_model_discovery: true,
+                supports_tool_calling: true,
+                supports_streaming: true,
+                requires_credential: true,
+                is_test_only: false,
+                discovery_note: "Curated + /v1/models",
+                privacy_disclosure: "Direct HTTPS to Anthropic",
+              },
+            },
+          ],
+          settings: {
+            selected_provider: "anthropic",
+            selected_model_id: "claude-sonnet-4-5-20250929",
+            selected_models_by_provider: { anthropic: "claude-sonnet-4-5-20250929" },
+          },
+          credential_store_backend: "Windows Credential Manager",
+        };
+      }
+      if (cmd === "provider_list_models") {
+        return {
+          provider_id: "anthropic",
+          models: [],
+          cache_source: "curated",
+          last_fetched_at: null,
+          discovery_note: "Curated + /v1/models",
+        };
+      }
       if (cmd === "foundation_health_check") return sampleHealth;
       if (cmd === "foundation_trigger_roundtrip_event") {
         listenerCallback?.({ payload: sampleEnvelope });

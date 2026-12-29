@@ -1,5 +1,11 @@
 import { IconPlus } from "../../components/ui/Icons";
-import type { AgentMode, ProviderId } from "../../types/ipc";
+import type {
+  AgentMode,
+  ModelInfo,
+  ProviderCatalogueResponse,
+  ProviderConfigSummary,
+  ProviderId,
+} from "../../types/ipc";
 import { ComposerTextarea } from "./ComposerTextarea";
 import { ContextChipsBar, type ContextChip } from "./ContextChipsBar";
 import { ModeSegmentedControl } from "./ModeSegmentedControl";
@@ -13,9 +19,19 @@ interface PromptComposerProps {
   mode: AgentMode;
   onModeChange: (nextMode: AgentMode) => void;
   provider: ProviderId;
+  providers: ProviderConfigSummary[];
   onProviderChange: (nextProvider: ProviderId) => void;
   modelId: string;
+  models: ModelInfo[];
+  catalogueMeta: Omit<ProviderCatalogueResponse, "models"> | null;
+  hasCredential: boolean;
+  isTestOnly: boolean;
+  loadingProviders?: boolean;
+  loadingModels?: boolean;
+  refreshingModels?: boolean;
   onModelChange: (nextModelId: string) => void;
+  onRefreshModels: () => void;
+  onOpenProviderSettings: (providerId?: ProviderId) => void;
   contextChips?: ContextChip[];
   onRemoveChip?: (chipId: string) => void;
   onAddContextClick: () => void;
@@ -32,9 +48,19 @@ export function PromptComposer({
   mode,
   onModeChange,
   provider,
+  providers,
   onProviderChange,
   modelId,
+  models,
+  catalogueMeta,
+  hasCredential,
+  isTestOnly,
+  loadingProviders = false,
+  loadingModels = false,
+  refreshingModels = false,
   onModelChange,
+  onRefreshModels,
+  onOpenProviderSettings,
   contextChips = [],
   onRemoveChip,
   onAddContextClick,
@@ -75,13 +101,28 @@ export function PromptComposer({
 
           <ModeSegmentedControl mode={mode} onChange={onModeChange} disabled={disabled} />
 
-          <ProviderSelector provider={provider} onChange={onProviderChange} disabled={disabled} />
+          <ProviderSelector
+            providers={providers}
+            selectedProvider={provider}
+            onSelectProvider={onProviderChange}
+            onOpenSettings={(pid) => onOpenProviderSettings(pid)}
+            loading={loadingProviders}
+            disabled={disabled}
+          />
 
           <ModelSelector
             provider={provider}
             modelId={modelId}
-            onChange={onModelChange}
+            models={models}
+            catalogueMeta={catalogueMeta}
+            hasCredential={hasCredential}
+            isTestOnly={isTestOnly}
+            loading={loadingModels}
+            refreshing={refreshingModels}
             disabled={disabled}
+            onSelectModel={onModelChange}
+            onRefreshModels={onRefreshModels}
+            onOpenSettings={() => onOpenProviderSettings(provider)}
           />
         </div>
 

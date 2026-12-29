@@ -23,8 +23,8 @@ apps/desktop/src-tauri/src/
 │  ├─ diff.rs               # diff_get, patch_apply, patch_reject, patch_revert
 │  └─ settings.rs           # settings_get, settings_update, diagnostics_export
 ├─ agent/                   # Agent loop, turn orchestration, slash command dispatch, budget/compaction
-├─ providers/               # ChatProvider trait, Fake, Anthropic, OpenRouter, OpenAI, Google, model catalogue
-├─ workspace/               # Canonical root validation, @ search/resolve, secret & ignore exclusions
+├─ credentials/             # CredentialStore trait + WindowsCredentialStore (keyring windows-native) + SecretString (zeroize)
+├─ providers/               # ChatProvider trait, ProviderManager, transport, sse, curated, openai_compat, Fake/Anthropic/OpenRouter/OpenAI/Gemini
 ├─ tools/                   # ToolRegistry, schema validation, Plan/Build policy enforcement (9 tools)
 ├─ patches/                 # Structured diff parser, preimage/postimage SHA-256 checks, atomic apply/revert
 ├─ git/                     # Read-only Git branch, working-tree status, staged/unstaged diff
@@ -187,7 +187,7 @@ Recorded host installations (Phase 0):
 
 **Verification Status (Verified 2026-12-29 — Build-Verified):**
 1. **Restricted-shell note:** Without `vcvars64.bat`, sandboxed `vswhere.exe` returns `[]` and `cargo` reports `link.exe not found`. Initializing `"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"` resolves `cl.exe`, `link.exe`, and Windows SDK `10.0.26100.0` cleanly. Also note Windows restricted sandbox blocks creating new NTFS junctions (`mklink /J` -> `Access is denied`), so `resolves_windows_junction_to_canonical_root_without_duplicate` is tagged `#[ignore]` for host verification while `canonicalizes_windows_aliases_case_slashes_parent_and_verbatim_prefixes` runs unconditionally in standard `cargo test`.
-2. **Stage 3 & Slice 2 Verified passing (2026-12-29):** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (`11/11`), `npm run build`, `cargo fmt --all -- --check`, `cargo clippy --offline --all-targets -- -D warnings`, `cargo test --offline` (`17 passed, 0 failed, 1 ignored` sandboxed + `1/1` NTFS junction test passed via `-- --ignored` on host), `npx tauri build --debug --no-bundle -- --offline`, live `npm run tauri dev`, and standalone embedded `arpcode-desktop.exe` verification (`ProjectService` + `tauri-plugin-dialog` `dialog:allow-open` + read-only `GitService` + restart persistence + workspace closure).
+2. **Stage 3, Slice 2 & Slice 3 Verified Offline/Local (2026-12-29):** Slice 3 added `WindowsCredentialStore` (`keyring` `3.6.3` `windows-native`), `ProviderHttpClient` (`reqwest` `0.13.5` Schannel `native-tls`, `Policy::none()`, timeouts, cancellation), `SseFrameParser`, `ProviderManager`, all 5 provider adapters, migration `0002`, and `provider_*`/`settings_*` IPC commands. Live external cloud API smoke checks remain separate opt-in manual tests pending user credentials and explicit authorization.
 
 ## 7. Logging and diagnostics
 

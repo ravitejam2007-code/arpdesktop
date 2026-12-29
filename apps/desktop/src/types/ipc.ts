@@ -181,6 +181,97 @@ export interface ActiveProjectResponse {
   recent_projects: ProjectSummary[];
 }
 
+export type ProviderConnectionState =
+  | "not_configured"
+  | "credential_saved"
+  | "not_yet_validated"
+  | "validating"
+  | "validated"
+  | "authentication_failed"
+  | "rate_limited"
+  | "insufficient_credits"
+  | "network_unavailable"
+  | "provider_unavailable"
+  | "unknown_error";
+
+export type ModelDiscoverySource = "curated" | "live" | "hybrid";
+
+export interface ModelInfo {
+  provider_id: ProviderId;
+  model_id: string;
+  display_name: string;
+  context_window: number | null;
+  supports_tools: boolean;
+  supports_streaming: boolean;
+  supports_vision: boolean | null;
+  supports_structured_outputs: boolean | null;
+  supports_reasoning: boolean | null;
+  discovery_source: ModelDiscoverySource;
+  is_deprecated: boolean;
+  is_available: boolean;
+}
+
+export interface ProviderCapabilitiesSummary {
+  supports_live_model_discovery: boolean;
+  supports_tool_calling: boolean;
+  supports_streaming: boolean;
+  requires_credential: boolean;
+  is_test_only: boolean;
+  discovery_note: string;
+  privacy_disclosure: string;
+}
+
+export interface ProviderConfigSummary {
+  provider_id: ProviderId;
+  display_name: string;
+  has_credential: boolean;
+  keychain_ref: string | null;
+  default_model_id: string | null;
+  enabled: boolean;
+  validation_status: ProviderConnectionState;
+  validation_message: string | null;
+  validated_at: string | null;
+  updated_at: string;
+  capabilities: ProviderCapabilitiesSummary;
+}
+
+export interface AppSettings {
+  selected_provider: ProviderId;
+  selected_model_id: string;
+  selected_models_by_provider: Record<string, string>;
+}
+
+export interface SettingsUpdatePatch {
+  selected_provider?: ProviderId;
+  selected_model_id?: string;
+}
+
+export interface ProviderSelectionResponse {
+  providers: ProviderConfigSummary[];
+  settings: AppSettings;
+  credential_store_backend: string;
+}
+
+export interface ConnectionStatus {
+  ok: boolean;
+  provider_id: ProviderId;
+  state: ProviderConnectionState;
+  message: string;
+}
+
+export interface ProviderTestResponse {
+  status: ConnectionStatus;
+  provider: ProviderConfigSummary;
+}
+
+export interface ProviderCatalogueResponse {
+  provider_id: ProviderId;
+  models: ModelInfo[];
+  cache_source: string;
+  last_fetched_at: string | null;
+  discovery_note: string;
+}
+
 export const FOUNDATION_EVENT_CHANNEL = "arpcode://foundation-event" as const;
 
 /** Planned 29 v1 commands (`docs/11-ipc-contracts.md`). Not registered until their vertical slice lands. */

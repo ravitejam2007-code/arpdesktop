@@ -1,7 +1,7 @@
 use tokio_util::sync::CancellationToken;
 
 use crate::events::SequenceGenerator;
-use crate::providers::FakeProvider;
+use crate::providers::{FakeProvider, ProviderManager};
 use crate::storage::{DbVerificationSummary, StorageService};
 use crate::workspace::ProjectService;
 
@@ -11,6 +11,7 @@ pub struct AppState {
     pub storage: StorageService,
     pub db_summary: DbVerificationSummary,
     pub projects: ProjectService,
+    pub providers: ProviderManager,
     pub fake_provider: FakeProvider,
     pub seq: SequenceGenerator,
     pub shutdown_token: CancellationToken,
@@ -22,13 +23,16 @@ impl AppState {
         storage: StorageService,
         db_summary: DbVerificationSummary,
         projects: ProjectService,
+        providers: ProviderManager,
+        fake_provider: FakeProvider,
     ) -> Self {
         Self {
             app_version: app_version.into(),
             storage,
             db_summary,
             projects,
-            fake_provider: FakeProvider::new(),
+            providers,
+            fake_provider,
             seq: SequenceGenerator::default(),
             shutdown_token: CancellationToken::new(),
         }

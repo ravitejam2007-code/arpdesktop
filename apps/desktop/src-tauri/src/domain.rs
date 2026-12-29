@@ -86,6 +86,28 @@ pub enum ProviderId {
     Google,
 }
 
+impl ProviderId {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Fake => "fake",
+            Self::Anthropic => "anthropic",
+            Self::Openrouter => "openrouter",
+            Self::Openai => "openai",
+            Self::Google => "google",
+        }
+    }
+
+    pub const fn all() -> [Self; 5] {
+        [
+            Self::Anthropic,
+            Self::Openrouter,
+            Self::Openai,
+            Self::Google,
+            Self::Fake,
+        ]
+    }
+}
+
 /// Discriminator for explicit user approval actions.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

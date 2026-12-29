@@ -147,3 +147,124 @@ export function IconClose({ className = "arp-icon arp-icon--sm" }: IconProps) {
     </svg>
   );
 }
+
+export function IconSettings({ className = "arp-icon" }: IconProps) {
+  return (
+    <svg
+      width="15"
+      height="15"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="2.25" stroke="currentColor" strokeWidth="1.25" />
+      <path
+        d="M8 2v1.35M8 12.65V14M2 8h1.35M12.65 8H14M3.76 3.76l.95.95M11.29 11.29l.95.95M12.24 3.76l-.95.95M4.71 11.29l-.95.95"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IconKey({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="5.5" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.25" />
+      <path
+        d="M8 8h5.5M11.75 8v2M13.5 8v1.5"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IconSearch({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="7" cy="7" r="4" stroke="currentColor" strokeWidth="1.25" />
+      <path d="m10.2 10.2 3.1 3.1" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconEye({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="13"
+      height="13"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M1.75 8S4 4 8 4s6.25 4 6.25 4-2.25 4-6.25 4S1.75 8 1.75 8Z"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="8" r="1.5" stroke="currentColor" strokeWidth="1.25" />
+    </svg>
+  );
+}
+
+export function IconEyeOff({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="13"
+      height="13"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 2.5 13.5 13.5M6.75 4.2A5.8 5.8 0 0 1 8 4c4 0 6.25 4 6.25 4a10.6 10.6 0 0 1-2.1 2.5M4.1 5.6A10.7 10.7 0 0 0 1.75 8S4 12 8 12c.84 0 1.6-.18 2.28-.47"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconCheck({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="m3.5 8.25 3 3 6-6.5"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
