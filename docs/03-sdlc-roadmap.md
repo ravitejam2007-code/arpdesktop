@@ -57,12 +57,12 @@ Activities:
 
 Deliverables: `apps/desktop` foundation shell, verified `tauri dev` + embedded binary launch, green local checks, and live IPC health/event round-trip (`STAGE_3_FOUNDATION_SCREENSHOT.png`).
 
-**Exit gate:** a fresh checkout runs the documented dev command; tests do not require live API keys. *(Gate C verified 2026-12-29; awaiting user approval to commit Stage 3 and start Stage 4 Slice 2.)*
+**Exit gate:** a fresh checkout runs the documented dev command; tests do not require live API keys. *(Gate C verified & committed locally at `17dca5e` on 2026-12-29.)*
 
 ### Stage 4 — Implementation (vertical slices)
 Recommended order matching the 8 vertical slices:
 1. Application foundation (`FOUND` / Slice 1): Tauri shell, typed IPC, DB migrations, `FakeProvider`, basic CSP/capabilities.
-2. Home and workspace (`HOME` / Slice 2): design tokens, UI primitives, Home screen, composer, project picker, Build/Plan toggle, Git branch/status.
+2. Home and workspace (`HOME` / Slice 2 — **Completed & Gate D Verified 2026-12-29**): calibrated light-mode tokens, UI primitives, `HomeScreen`, reusable `PromptComposer`, `ModeSegmentedControl` (`Build`/`Plan`), native folder picker (`tauri-plugin-dialog` `2.9.0` with `dialog:allow-open`), Rust `ProjectService` (`dunce` `1.0.5` + SQLite `projects`/`settings` persistence), read-only `GitService`, live desktop verification, and [SLICE_2_HOME_SCREEN.png](audits/SLICE_2_HOME_SCREEN.png). *(Provisional provider/model/`+`/`/`/`@` notices remain until Slices 3–6; awaiting user review and Slice 3 approval.)*
 3. AI provider management (`PROV` / Slice 3): OS credential storage, provider settings, hybrid model catalogue, `FakeProvider` contract suite, `AnthropicProvider` end-to-end, then OpenRouter/OpenAI/Google.
 4. Conversation and streaming (`SESS` / Slice 4): session/message/turn storage, Conversation screen, streaming parser, event reducer, persistent composer, cancel & restart recovery.
 5. Workspace context (`CTX-001`..`003` / Slice 5): file list/read/search, secret exclusion, path/symlink containment, `@` file references.

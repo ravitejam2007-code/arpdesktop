@@ -6,3 +6,11 @@ export {
   subscribeFoundationEvents,
   triggerRoundtripEvent,
 } from "./client";
+
+export {
+  closeProject,
+  getActiveProject,
+  getProjectGitStatus,
+  openProject,
+  pickWorkspaceDirectory,
+} from "./project";

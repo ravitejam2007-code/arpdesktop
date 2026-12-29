@@ -2,7 +2,7 @@
   "project": "ARPCODE Desktop",
   "prepared": "2026-12-25",
   "updated": "2026-12-29",
-  "status": "Stage 0/1/2 committed locally (9838511, d96ddad, 98b04ab); Stage 3 Application Foundation (Gate C) implemented and verified — awaiting Slice 2 approval",
+  "status": "Stage 0/1/2/3 committed locally (9838511, d96ddad, 98b04ab, 17dca5e); Stage 4 Slice 2 Home Screen & Workspace Management (HOME-001..007, Gate D) implemented and verified — awaiting Gate D commit & Slice 3 approval",
   "documents": [
     "README.md",
     "docs/00-project-charter.md",
@@ -35,6 +35,7 @@
     "docs/audits/PHASE_0_REPOSITORY_AUDIT.md",
     "docs/audits/REQUIREMENT_TRACEABILITY_MATRIX.md",
     "docs/audits/STAGE_3_FOUNDATION_SCREENSHOT.png",
+    "docs/audits/SLICE_2_HOME_SCREEN.png",
     "docs/references/01-home-screen.png",
     "docs/references/02-conversation-screen.png",
     "docs/references/03-command-palette.png"

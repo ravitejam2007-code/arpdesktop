@@ -1,6 +1,6 @@
 # Requirement Traceability Matrix (Stage 1 — Gate B)
 
-- **Last Updated:** 2026-12-29
+- **Last Updated:** 2026-12-29 (Slice 2 Gate D Verified: `HOME-001`–`HOME-007`)
 - **Baseline Summary:** `36` Functional Requirements (`34 P0`, `2 P1`) + `12` Non-Functional Requirements reconciled against [01-product-requirements.md](../01-product-requirements.md), [02-ux-ui-specification.md](../02-ux-ui-specification.md), [08-workspace-tools-git.md](../08-workspace-tools-git.md), [09-data-storage.md](../09-data-storage.md), [10-security-privacy.md](../10-security-privacy.md), [11-ipc-contracts.md](../11-ipc-contracts.md), [12-testing-qa.md](../12-testing-qa.md), and [14-implementation-backlog.md](../14-implementation-backlog.md).
 
 ---
@@ -9,10 +9,10 @@
 
 | ID | Priority | Summary | UX Surface | IPC Commands / Events | Backend / Tool / DB Entity | QA & Acceptance Evidence | Backlog IDs |
 |---|---:|---|---|---|---|---|---|
-| `FR-001` | P0 | Home project-start layout | Screen A (`HomeScreen`) | `project_get_active`, `provider_list` | `ProjectService`, `ProviderService` | Component & visual/responsive check | `SPEC-004`, `HOME-001`–`002` |
-| `FR-002` | P0 | Open local folder + canonical root | Screen A (`ProjectPicker`) | `project_open`, `project_close` | `ProjectService`, `projects` | Fixture open, canonicalization, non-existent path test | `HOME-004`, `HOME-005` |
-| `FR-003` | P0 | Git branch & status detection | Screen A & B metadata | `project_get_git_status` | `GitService`, `git_status` | Clean, dirty, untracked, detached HEAD, non-Git, missing Git tests | `HOME-006`, `HOME-007` |
-| `FR-004` | P0 | Plan / Build selector before send | Screen A & B composer | `session_create`, `session_send_message` | `SessionService`, `sessions`, `turns` | Mode persisted & visible test | `HOME-003`, `SESS-001` |
+| `FR-001` | P0 | Home project-start layout | Screen A (`HomeScreen`) | `project_get_active`, `provider_list` *(provisional UI in Slice 2)* | `ProjectService` *(Slice 2)*; `ProviderService` *(Slice 3)* | Slice 2 Vitest & live screenshot [SLICE_2_HOME_SCREEN.png](SLICE_2_HOME_SCREEN.png); responsive `1320`–`540px` checks passed | `SPEC-004`, `HOME-001`–`002` **[Done]** |
+| `FR-002` | P0 | Open local folder + canonical root | Screen A (`ProjectSelector` / native dialog) | `project_open`, `project_close`, `project_get_active` | `ProjectService`, `projects` | Slice 2 Rust (`17` + host NTFS junction `1`), Vitest & live native dialog verified | `HOME-004`, `HOME-005` **[Done]** |
+| `FR-003` | P0 | Git branch & status detection | Screen A & B metadata | `project_get_git_status` | `GitService`, `git_status` | Clean, dirty, staged, untracked, detached HEAD, non-Git, missing-Git Rust + live UI verified | `HOME-006`, `HOME-007` **[Done]** |
+| `FR-004` | P0 | Plan / Build selector before send | Screen A & B composer | `session_create`, `session_send_message` *(Slices 4/7)* | `ModeSegmentedControl` **[Slice 2 Done]**; `SessionService` *(Slices 4/7)* | Slice 2 UI & UIA toggle verified; backend session persistence deferred to Slice 4 | `HOME-003` **[Done]**, `SESS-001` |
 | `FR-005` | P0 | Plan mode strictly read-only | Screen A/B indicator | `session_set_mode`, `session.status_changed` | Rust policy + tool registry (`ADR-005`) | Backend/IPC rejection of mutation/process in Plan | `BUILD-002`, `REL-002` |
 | `FR-006` | P0 | Build mode backend-scoped tools | Screen B approvals & cards | `approval_resolve`, `tool.requested`..`tool.failed` | Rust policy + `ToolRegistry` | Forged IPC bypass & unauthorized tool rejection | `BUILD-001`, `BUILD-002` |
 | `FR-007` | P0 | Configure Anthropic/OpenRouter/OpenAI/Google BYOK | Provider Settings | `provider_save_credential`, `provider_delete_credential` | Windows Credential Manager (`ADR-004`), `provider_configs` | Key save/replace/delete + canary secret scan | `PROV-002`–`004` |
@@ -59,7 +59,7 @@
 | `NFR-005` | Privacy | Windows Credential Manager (`ADR-004`), telemetry off, cloud data-transfer disclosure, redacted logs | Canary-secret scans on SQLite, logs, UI state, and diagnostic archives | `PROV-002`, `FOUND-007`, `REL-008` |
 | `NFR-006` | Safety | Plan strictly read-only (`ADR-005`), Build explicit approval (`ADR-006`), no auto Git mutation | Plan mutation rejection & unapproved action rejection tests | `BUILD-002`, `BUILD-006`, `REL-002` |
 | `NFR-007` | Compatibility | Windows 10/11 first (`x86_64-pc-windows-msvc`); OS adapters behind traits for future macOS/Linux | Windows clean install/upgrade/uninstall/WebView2/DPI smoke tests | `REL-006`, `REL-007` |
-| `NFR-008` | Accessibility | Semantic roles/labels, visible focus ring, contrast tokens, text scale, reduced motion | Keyboard-only & screen-reader/contrast checks | `HOME-001`, `CTX-006`, `REL-004` |
+| `NFR-008` | Accessibility | Semantic roles/labels, visible focus ring, contrast tokens, text scale, reduced motion | Keyboard-only & screen-reader/contrast checks (`HOME-001`–`003` Home verified 2026-12-29) | `HOME-001` **[Done]**, `CTX-006`, `REL-004` |
 | `NFR-009` | Maintainability | Domain crates/services decoupled from React & Tauri; strict TS mode; modular UI | Pure Rust domain unit tests + TS strict `tsc --noEmit` + lint CI | `FOUND-009`, `BE-0` (retired) |
 | `NFR-010` | Observability | Structured redacted logging with correlation/session/turn/tool IDs & error codes | Log format & secret redaction unit tests | `FOUND-006`, `FOUND-007` |
 | `NFR-011` | Data integrity | Monotonic `schema_migrations`, `PRAGMA foreign_keys = ON`, preimage/postimage hashes | Migration upgrade tests & stale/corrupt patch rejection tests | `FOUND-008`, `BUILD-007` |

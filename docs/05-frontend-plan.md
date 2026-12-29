@@ -102,7 +102,7 @@ AppRoot (ErrorBoundary, KeyboardShortcutProvider, AppStateProvider)
 - Render path, branch and status from backend truth.
 - Preserve draft when palette/settings open.
 
-**Acceptance:** user can select project/mode/provider/model and submit; UI state matches backend.
+**Acceptance:** user can select project/mode/provider/model and submit; UI state matches backend. *(Slice 2 Completed 2026-12-29: implemented `HomeScreen`, `BrandWordmark`, `PromptComposer`, `ComposerTextarea`, `ContextChipsBar`, `ModeSegmentedControl`, provisional `ProviderSelector`/`ModelSelector`, `SendStopButton`, `WorkspaceMetadataBar`, `ProjectSelector`, `GitBranchIndicator`, `GitStatusIndicator`, `useWorkspaceState`, and `Ctrl+Shift+D` `FoundationDiagnosticsModal`; `11/11` Vitest tests, strict TS/lint/format/Vite build, and live resize checks verified. Provider/model actions, `+`, `/`, `@`, and prompt dispatch remain clearly labeled Slice 2 provisional placeholders until Slices 3–6.)*
 
 ### FE-2 — Conversation screen
 - Build compact header with task title, status, usage, `/compact` indicator and `Ctrl+K` hint.

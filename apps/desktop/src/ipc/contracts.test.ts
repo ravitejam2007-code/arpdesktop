@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import domainEnumsFixture from "../../../../fixtures/contracts/domain_enums.json";
 import errorEnvelopeFixture from "../../../../fixtures/contracts/error_envelope.json";
 import eventEnvelopeFixture from "../../../../fixtures/contracts/event_envelope.json";
+import projectOpenFixture from "../../../../fixtures/contracts/project_open.json";
 import { isErrorEnvelope, isValidEventEnvelope, subscribeFoundationEvents } from "./client";
 import {
   FOUNDATION_EVENT_CHANNEL,
@@ -9,6 +10,7 @@ import {
   PLANNED_IPC_COMMANDS,
   type AgentMode,
   type PatchStatus,
+  type ProjectOpenResponse,
   type ProviderId,
   type SessionStatus,
   type TurnStatus,
@@ -71,11 +73,16 @@ describe("IPC Contract Alignment & Golden Fixtures", () => {
     expect(PLANNED_EVENT_KINDS).toHaveLength(22);
   });
 
-  it("validates golden error and event envelopes", () => {
+  it("validates golden error, event, and project_open fixtures", () => {
     expect(isErrorEnvelope(errorEnvelopeFixture)).toBe(true);
     expect(isErrorEnvelope({ code: "only_code" })).toBe(false);
     expect(isValidEventEnvelope(eventEnvelopeFixture)).toBe(true);
     expect(isValidEventEnvelope({ kind: "missing_fields" })).toBe(false);
+
+    const typedProjectOpen: ProjectOpenResponse = projectOpenFixture as ProjectOpenResponse;
+    expect(typedProjectOpen.project.display_name).toBe("fixture-project");
+    expect(typedProjectOpen.git_status.availability).toBe("repository");
+    expect(typedProjectOpen.git_status.branch).toBe("main");
   });
 
   it("deduplicates repeated event_id deliveries and cleans up listener", async () => {

@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026 (Stage 3 Foundation Completed: 29 December 2026)  
-**Status:** Stage 0/1/2 committed locally (`9838511`, `d96ddad`, `98b04ab`); Stage 3 Application Foundation (`apps/desktop/`, Gate C) implemented & verified — awaiting user review and Slice 2 approval.
+**Prepared:** 25 December 2026 (Slice 2 Gate D Completed: 29 December 2026)  
+**Status:** Stage 0/1/2/3 committed locally (`9838511`, `d96ddad`, `98b04ab`, `17dca5e`); Stage 4 Slice 2 Home Screen & Workspace Management (`HOME-001`–`HOME-007`, Gate D) implemented & verified — awaiting user review, commit approval, and Slice 3 authorization.
 
 ## Purpose
 

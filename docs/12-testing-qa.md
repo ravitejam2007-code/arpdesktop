@@ -153,3 +153,8 @@ CI must not require live API keys. Live smoke tests are manual or use protected 
 ## 11. V1 test evidence
 
 All P0 pass; no critical/high security defects; provider fake contract suite passes; Plan/Build tests pass; persistence recovery passes; visual/resize evidence captured; keyboard/accessibility smoke test complete; installer smoke test complete on every claimed OS.
+
+> **Slice 2 Test & Verification Evidence (2026-12-29):**
+> - **Frontend (`apps/desktop`):** `prettier --check`, `eslint`, `tsc --noEmit`, `vitest run` (`11/11` tests across `contracts.test.ts`, `App.test.tsx`, `HomeScreen.test.tsx` including stale async race & picker cancel coverage), and `vite build` passed.
+> - **Backend (`apps/desktop/src-tauri`):** `cargo fmt --all -- --check`, `cargo clippy --offline --all-targets -- -D warnings`, and `cargo test --offline` (`17 passed, 0 failed, 1 ignored` inside sandboxed Windows shell; host NTFS junction test `resolves_windows_junction_to_canonical_root_without_duplicate` verified `1 passed` via `-- --ignored`), plus standalone `npx tauri build --debug --no-bundle -- --offline`.
+> - **Live Desktop & Visual Check:** Verified `npm run tauri dev` and standalone `arpcode-desktop.exe` launch/clean exit, `Build`/`Plan` toggle, native Windows `#32770` folder picker Cancel preservation and directory selection, clean Git (`main • clean`) and dirty Git (`2 modified`) status refresh, non-Git fallback (`Not a Git repository`), recent workspace switching, SQLite restart persistence, workspace closure, zero horizontal composer overflow across `1320`, `1100`, `900`, `720`, and `540px` widths, and visual inspection of [SLICE_2_HOME_SCREEN.png](audits/SLICE_2_HOME_SCREEN.png) against [01-home-screen.png](references/01-home-screen.png).

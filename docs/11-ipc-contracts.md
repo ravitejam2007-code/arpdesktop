@@ -11,13 +11,15 @@
 ## 2. Reconciled command catalogue (`29` commands)
 
 > **Stage 1 Reconciliation (2026-12-29):** Expanded from the original `23`-command baseline to `29` typed commands by adding `session_rename`, `session_delete`, `session_set_mode`, `session_set_model`, `session_compact`, and `patch_revert`, plus typed `approval_resolve` action-hash discrimination (`apply_patch`, `revert_patch`, `run_command`).
+>
+> **Slice 2 Registered Status (2026-12-29):** `project_open`, `project_get_active`, `project_close`, and `project_get_git_status` are implemented and registered alongside Stage 3 diagnostic commands (`foundation_health_check`, `foundation_trigger_roundtrip_event`), verified against `fixtures/contracts/project_open.json`. Per Tauri 2 parameter binding defaults, frontend `invoke` wrappers pass `camelCase` parameter keys (`selectedPath`, `projectId`) while JSON response payloads deserialize as `snake_case`. The remaining `25` commands stay unregistered until Slices 3–8.
 
 | Command | Request | Response |
 |---|---|---|
-| `project_open` | Picker request/options | Project ID, display name, canonical path label, Git summary. |
-| `project_get_active` | None | Active project summary + recent projects list or null. |
-| `project_close` | Project ID | Closed state. |
-| `project_get_git_status` | Project ID | Branch/detached HEAD, staged/unstaged/untracked counts, repo availability. |
+| `project_open` *(Implemented — Slice 2)* | `{ selectedPath }` (validated directory string) | `ProjectOpenResponse` (`project`, `git_status`, `recent_projects`). |
+| `project_get_active` *(Implemented — Slice 2)* | None | `ActiveProjectResponse` (`active_project`, `git_status`, `accessibility_error`, `recent_projects`). |
+| `project_close` *(Implemented — Slice 2)* | `{ projectId }` | `ActiveProjectResponse` (`active_project: null`, `git_status: null`, preserved `recent_projects`). |
+| `project_get_git_status` *(Implemented — Slice 2)* | `{ projectId }` | `GitStatusSummary` (branch/detached HEAD, staged/unstaged/untracked/conflicted counts, availability). |
 | `session_create` | Project ID, mode, provider, model, optional title | Session ID and full snapshot. |
 | `session_list` | Optional project ID + pagination | Session summaries ordered by `updated_at`. |
 | `session_get` | Session ID | Full session snapshot (messages, latest `/compact` summary, turns, patches, approvals). |

@@ -176,7 +176,7 @@ Every state machine below is enforced atomically in Rust. Invalid transitions re
 - Record exit code, duration, and truncation state.
 - **Boundary honesty:** Approved processes still execute under normal OS user permissions unless a verified OS sandbox is implemented; never describe the process runner as a full OS sandbox.
 
-### Windows Build Environment & Stage 3 Verification Procedure
+### Windows Build Environment & Stage 3 / Slice 2 Verification Procedure
 
 Recorded host installations (Phase 0):
 - **Rust / Cargo:** `rustc 1.100.0`, `cargo 1.100.0` (`stable-x86_64-pc-windows-msvc`)
@@ -186,8 +186,8 @@ Recorded host installations (Phase 0):
 - **Edge WebView2 Runtime:** `159.0.4402.78`
 
 **Verification Status (Verified 2026-12-29 — Build-Verified):**
-1. **Restricted-shell note:** Without `vcvars64.bat`, sandboxed `vswhere.exe` returns `[]` and `cargo` reports `link.exe not found`. Initializing `"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"` resolves `cl.exe`, `link.exe`, and Windows SDK `10.0.26100.0` cleanly.
-2. **Verified passing:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (`5/5`), `npm run build`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (`11/11` including bundled `libsqlite3-sys`), `npx tauri build --debug --no-bundle`, live `npm run tauri dev`, and standalone embedded `arpcode-desktop.exe` IPC/event/shutdown smoke tests.
+1. **Restricted-shell note:** Without `vcvars64.bat`, sandboxed `vswhere.exe` returns `[]` and `cargo` reports `link.exe not found`. Initializing `"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"` resolves `cl.exe`, `link.exe`, and Windows SDK `10.0.26100.0` cleanly. Also note Windows restricted sandbox blocks creating new NTFS junctions (`mklink /J` -> `Access is denied`), so `resolves_windows_junction_to_canonical_root_without_duplicate` is tagged `#[ignore]` for host verification while `canonicalizes_windows_aliases_case_slashes_parent_and_verbatim_prefixes` runs unconditionally in standard `cargo test`.
+2. **Stage 3 & Slice 2 Verified passing (2026-12-29):** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (`11/11`), `npm run build`, `cargo fmt --all -- --check`, `cargo clippy --offline --all-targets -- -D warnings`, `cargo test --offline` (`17 passed, 0 failed, 1 ignored` sandboxed + `1/1` NTFS junction test passed via `-- --ignored` on host), `npx tauri build --debug --no-bundle -- --offline`, live `npm run tauri dev`, and standalone embedded `arpcode-desktop.exe` verification (`ProjectService` + `tauri-plugin-dialog` `dialog:allow-open` + read-only `GitService` + restart persistence + workspace closure).
 
 ## 7. Logging and diagnostics
 

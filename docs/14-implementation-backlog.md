@@ -40,19 +40,19 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 - [x] FOUND-008 Add SQLite migration runner/app data directory. *(Completed 2026-12-29: `storage/mod.rs` & `0001_initial.sql` create all `13` tables + `8` indexes with WAL, `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`, SHA-256 checksums, orphan recovery, and real `%APPDATA%\com.arpcode.desktop\arpcode.db` verification.)*
 - [x] FOUND-009 Add CI format/lint/type-check/test/build gates. *(Completed 2026-12-29: `.github/workflows/ci.yml`, `fixtures/fixture-project/`, `fixtures/contracts/*.json`, Prettier, ESLint, `tsc --noEmit`, Vitest, `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test` verified green.)*
 
-**Gate C:** clean checkout launches desktop shell and typed Rust round-trip; CI green. *(Verified 2026-12-29: `5/5` Vitest tests, `11/11` Rust tests, `tauri dev`, standalone embedded `arpcode-desktop.exe`, and [STAGE_3_FOUNDATION_SCREENSHOT.png](audits/STAGE_3_FOUNDATION_SCREENSHOT.png) passed; awaiting Stage 3 commit & Slice 2 approval.)*
+**Gate C:** clean checkout launches desktop shell and typed Rust round-trip; CI green. *(Verified and committed locally at `17dca5e` on 2026-12-29.)*
 
 ## Phase 3 — Home and project (HOME)
 
-- [ ] HOME-001 Build light-theme tokens and surface primitives.
-- [ ] HOME-002 Build centered Home composer.
-- [ ] HOME-003 Build Build/Plan selector.
-- [ ] HOME-004 Build native folder picker.
-- [ ] HOME-005 Add Rust ProjectService/canonical root.
-- [ ] HOME-006 Add read-only Git branch/status service.
-- [ ] HOME-007 Wire project metadata and error/empty states.
+- [x] HOME-001 Build light-theme tokens and surface primitives. *(Completed 2026-12-29: calibrated `#F2F2F7`/`#FFFFFF`/`#E9E9EF`/`#ECECF1`/`#1C1C1E` tokens in `tokens.css`, `Icons.tsx`, reduced-motion/focus-visible accessibility rules in `global.css`, and responsive layout verified cleanly.)*
+- [x] HOME-002 Build centered Home composer. *(Completed 2026-12-29: `HomeScreen`, `BrandWordmark`, reusable `PromptComposer` `580px` variant, `ComposerTextarea` auto-height & Enter/Shift+Enter/IME guard, `ContextChipsBar`, provisional `ProviderSelector`/`ModelSelector`, and `SendStopButton`.)*
+- [x] HOME-003 Build Build/Plan selector. *(Completed 2026-12-29: `ModeSegmentedControl` with ARIA `radiogroup`/`radio` semantics, arrow-key switching without form submit, and verified live UIA toggle.)*
+- [x] HOME-004 Build native folder picker. *(Completed 2026-12-29: `@tauri-apps/plugin-dialog` `2.9.0` + `tauri-plugin-dialog` `2.9.0` under narrow `dialog:allow-open` capability with verified Windows `#32770` Cancel preservation and directory selection.)*
+- [x] HOME-005 Add Rust ProjectService/canonical root. *(Completed 2026-12-29: `ProjectService` in `workspace/mod.rs` with `dunce` `1.0.5`, readable-dir validation, `projects` upsert deduplication, `settings.active_project_id` restart persistence, recent project ordering, moved/deleted recovery, and registered `project_*` IPC commands.)*
+- [x] HOME-006 Add read-only Git branch/status service. *(Completed 2026-12-29: `GitService` in `git/mod.rs` with env-cleared `--no-optional-locks` shell-free `git --porcelain=v1 -z`, detached HEAD, clean/staged/unstaged/untracked/conflicted counts, non-Git, and missing-Git handling.)*
+- [x] HOME-007 Wire project metadata and error/empty states. *(Completed 2026-12-29: `WorkspaceMetadataBar`, `ProjectSelector` popover, `GitBranchIndicator`, `GitStatusIndicator`, `useWorkspaceState` stale-response sequence protection, and honest provisional/error/empty states.)*
 
-**Gate D:** fixture repository opens and shows truthful path/Git state.
+**Gate D:** fixture repository opens and shows truthful path/Git state. *(Verified 2026-12-29: `11/11` Vitest, `17/17` sandboxed Rust tests + `1/1` host NTFS junction test, standalone embedded build, live `tauri dev` + `.exe` picker/Git/persistence/resize suite, and [SLICE_2_HOME_SCREEN.png](audits/SLICE_2_HOME_SCREEN.png); awaiting Gate D commit & Slice 3 approval.)*
 
 ## Phase 4 — Providers and secrets (PROV)
 

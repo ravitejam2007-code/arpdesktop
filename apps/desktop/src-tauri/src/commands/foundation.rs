@@ -75,6 +75,10 @@ pub async fn foundation_health_check(
         implemented_commands: vec![
             "foundation_health_check".to_string(),
             "foundation_trigger_roundtrip_event".to_string(),
+            "project_open".to_string(),
+            "project_get_active".to_string(),
+            "project_close".to_string(),
+            "project_get_git_status".to_string(),
         ],
         planned_command_count: PLANNED_IPC_COMMANDS.len(),
         planned_event_count: PLANNED_EVENT_KINDS.len(),

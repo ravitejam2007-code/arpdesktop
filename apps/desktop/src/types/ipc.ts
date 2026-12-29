@@ -142,6 +142,45 @@ export interface FoundationRoundtripPayload {
   backend_component: string;
 }
 
+export type GitAvailability = "repository" | "not_a_git_repository" | "git_unavailable";
+
+export interface GitStatusSummary {
+  availability: GitAvailability;
+  git_root: string | null;
+  branch: string | null;
+  is_detached: boolean;
+  is_clean: boolean;
+  staged_count: number;
+  unstaged_count: number;
+  untracked_count: number;
+  conflicted_count: number;
+  changed_count: number;
+  error_message: string | null;
+}
+
+export interface ProjectSummary {
+  id: string;
+  display_name: string;
+  selected_path: string;
+  canonical_path: string;
+  git_root: string | null;
+  created_at: string;
+  last_opened_at: string;
+}
+
+export interface ProjectOpenResponse {
+  project: ProjectSummary;
+  git_status: GitStatusSummary;
+  recent_projects: ProjectSummary[];
+}
+
+export interface ActiveProjectResponse {
+  active_project: ProjectSummary | null;
+  git_status: GitStatusSummary | null;
+  accessibility_error: string | null;
+  recent_projects: ProjectSummary[];
+}
+
 export const FOUNDATION_EVENT_CHANNEL = "arpcode://foundation-event" as const;
 
 /** Planned 29 v1 commands (`docs/11-ipc-contracts.md`). Not registered until their vertical slice lands. */

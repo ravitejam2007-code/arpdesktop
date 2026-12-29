@@ -6,6 +6,8 @@ A workspace is a user-selected canonical local directory. Default operations are
 
 Record project ID, selected display path, canonical root, Git root if present and timestamps. Revalidate the root for each operation. Handle removable drives, renamed folders, symlinks and permission changes explicitly.
 
+> **Slice 2 Implementation Status (2026-12-29):** `ProjectService` ([workspace/mod.rs](../apps/desktop/src-tauri/src/workspace/mod.rs)) is implemented and verified with `dunce` canonicalization (`1.0.5`), SQLite `projects` deduplication (`ON CONFLICT(canonical_path)`), `settings.active_project_id` restart persistence, readable-directory validation, moved/deleted workspace recovery (`accessibility_error`), Unicode/space handling, Windows slash/case/`..`/`\\?\` alias deduplication, and host-verified NTFS junction resolution.
+
 ## 2. Initial tool registry (`9` tools)
 
 Every tool registered in Rust must define: unique `id`, `description`, typed `input_schema`, typed `output_schema`, `allowed_modes`, required permissions, `approval_policy`, `timeout_ms`, `output_limit_bytes`, and typed error behavior. Internal privileged operations (like `apply_patch`) must never execute directly from model text without passing schema validation, policy, and user approval.
@@ -79,6 +81,8 @@ Prefer explicit contextual/structured patch formats; support new files, approved
 - Distinguish agent-managed patch changes from changes already present before the session.
 - If Git is missing, show `Git unavailable`; if folder is not a repo, show `Not a Git repository`.
 - Never automatically run `git reset --hard`, `git clean`, `git stash`, `git commit`, `git push`, force pushes, or destructive checkouts.
+
+> **Slice 2 Implementation Status (2026-12-29):** Read-only `GitService` ([git/mod.rs](../apps/desktop/src-tauri/src/git/mod.rs)) is implemented and verified with `env_clear()`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `--no-optional-locks -c core.fsmonitor=false -c diff.external= -c gc.auto=0`, 5s timeout, `CREATE_NO_WINDOW`, `--porcelain=v1 -z` parsing, detached HEAD inspection, non-Git handling, and missing-Git fallback. Read-only `git_diff` inspection arrives in Slices 6–7 (`CTX-005` / `BUILD-009`).
 
 ## 7. Process runner
 
