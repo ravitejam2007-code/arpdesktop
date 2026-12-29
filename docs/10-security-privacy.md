@@ -40,7 +40,7 @@
 
 ## 4. Credential policy
 
-- Store keys only in OS-native credential store (Windows Credential Manager on Windows 10/11).
+- Store keys only in OS-native credential store (Windows Credential Manager on Windows 10/11 under service target `ARPCODE` and provider key name `provider:<provider_id>` behind a `CredentialStore` trait).
 - Frontend gets configured/masked status, never saved raw key.
 - SQLite `provider_configs` stores metadata and keychain reference only.
 - Redact `Authorization`, `x-api-key`, Bearer tokens and provider-specific headers from logs, errors and crash exports.
@@ -65,16 +65,14 @@ Build enables additional tool types, not unrestricted access:
 
 Approval is bound to exact action ID/hash. Changed arguments invalidate approval.
 
-## 6. Tauri hardening
+## 6. Tauri hardening (Stage 2 Concrete Policy)
 
-- Define least-privilege capability per window.
-- Expose only app commands required by that window.
-- Avoid broad filesystem/shell plugin permissions where narrow app-specific Rust commands suffice.
-- Use restrictive CSP.
-- Keep remote content out of privileged WebView.
-- Validate IPC in Rust.
-- Review each plugin's privileges before adding.
-- Exclude development permissions from release capabilities.
+- **Least-privilege capability (`src-tauri/capabilities/default.json`):** Grant only main window core window/event permissions and native folder dialog (`dialog:allow-open` scoped to directory selection only). Grant **zero** `fs:*` or `shell:*` WebView plugin permissions—all project filesystem, Git, credential, provider HTTP, and process operations execute strictly behind ARPCODE's `29` narrow Rust IPC commands.
+- **Content Security Policy (`tauri.conf.json`):**
+  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+  *(WebView makes zero direct external network requests; only Rust makes HTTPS calls to providers.)*
+- **Safe Markdown & External Links:** Disable raw HTML evaluation in the Markdown renderer, block `javascript:`/`data:` URI schemes in rendered links, and validate external link openings to `https://` only with explicit confirmation or safe opener policy.
+- Exclude development capabilities and devtools permissions from release builds.
 
 ## 7. Provider/network privacy
 

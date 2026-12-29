@@ -84,7 +84,13 @@ receive user message
        └─ final response → persist completed state
 ```
 
-Set hard limits for tool count, provider duration, process duration, request/response bytes and context size. Tune limits through tests; never leave them unbounded.
+Set hard limits for iterations (`max_iterations = 12`), tool calls per turn (`max_tool_calls_per_turn = 25`), provider request timeout (`120_000 ms`), command timeout (`120_000 ms`), request/context byte budget, and tool output caps (`64 KiB` per tool result), calibrated further via Stage 5 benchmarks; never leave loops or buffers unbounded.
+
+### Streaming Normalization & Usage Tracking
+- Adapters map native vendor SSE/JSON frames (`content_block_delta` / `tool_use` in Anthropic; SSE `choices[].delta` in OpenRouter/OpenAI; `candidates[].content.parts` in Gemini) into normalized internal events: `TextDelta`, `ToolCallDelta`, `ToolCallComplete`, `Usage(UsageStats)`, `Finished(StopReason)`.
+- Never emit raw provider wire frames or unvalidated JSON directly to React; never expose or fabricate private model chain-of-thought.
+- `UsageStats` explicitly records `usage_is_estimated: bool` (`false` when reported by provider headers/body, `true` when computed locally) and persists into `turns` alongside emitting `usage.updated`.
+- Every adapter receives the turn's `CancellationToken` and aborts underlying HTTPS requests immediately on `session_cancel_turn` or app shutdown.
 
 ## 7. Plan and Build rules
 

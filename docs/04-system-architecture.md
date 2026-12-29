@@ -67,19 +67,49 @@
 ### No separately deployed backend in v1
 React is the desktop WebView frontend; Rust is the local backend. A localhost HTTP server adds no necessary value to the first release. Use Tauri commands for request/response and events for streaming. Revisit only if a concrete requirement demands it.
 
-## 4. Module boundaries
+## 4. Module boundaries and directional dependencies
 
-| Module | Owns | Must not own |
+| Layer / Module | Owns | Must not own |
 |---|---|---|
-| `arpcode-core` | Session lifecycle, messages, mode transitions, agent loop, command metadata, provider-neutral types. | React, window state, raw filesystem implementation. |
-| `arpcode-providers` | Provider protocol conversion, streaming parser, model capabilities, retry classification. | Workspace policy or direct file writes. |
-| `arpcode-tools` | File list/read/search, patch validation/apply, Git, process runner. | Provider keys or UI. |
-| `arpcode-storage` | SQLite, migrations, repositories, transactions. | UI state or provider prompts. |
-| `arpcode-security` | Workspace policy, approval decisions, keychain, redaction. | Visual presentation. |
-| Tauri host | IPC endpoints, event emission, lifecycle and capabilities. | Duplicated business logic. |
-| React app | Components, state, focus, keyboard and design tokens. | Security enforcement. |
+| React app (`apps/desktop/src/`) | Components, reducer state, focus, keyboard, CSS tokens, IPC client wrapper. | Security enforcement, raw FS/shell/keychain/provider HTTP. |
+| Tauri host (`commands/`, `events/`, `capabilities/`) | Typed IPC validation, event emission, app init/shutdown lifecycle, CSP/capabilities. | Duplicated domain/business logic. |
+| Domain & Agent Core (`agent/`, `errors/`) | Session/turn/mode lifecycle, agent loop, slash commands, state machines, typed errors. | React, WebView state, raw OS/HTTP implementations. |
+| Providers (`providers/`) | `ChatProvider` trait, native request/stream parsers, model catalogue, retry classification. | Workspace policy or direct file writes. |
+| Tools & Workspace (`workspace/`, `tools/`, `patches/`, `git/`, `process/`) | Workspace containment, `@` context, 9 tools, structured patches, read-only Git, bounded `argv` runner. | Provider keys or UI. |
+| Storage (`storage/`, `migrations/`) | SQLite pool, `0001_initial.sql` migrations, short transactions, orphan recovery. | UI state or provider prompt formatting. |
+| Security & Credentials (`security/`, `credentials/`) | Plan/Build enforcement, `ApprovalManager`, SHA-256 `action_hash`, Windows Credential Manager, log redaction. | Visual presentation. |
 
-Start with fewer crates if needed; split only at stable boundaries. Do not create empty crates just to match a diagram.
+### Directional Dependency Graph (Acyclic)
+
+```text
+React UI (src/)
+   │  typed Tauri IPC commands + events
+   ▼
+Tauri Host (src-tauri/src/commands/, events/)
+   ├──► Agent & Domain Core (agent/, errors/)
+   │       ├──► Security & Approvals (security/, credentials/)
+   │       ├──► AI Providers (providers/)
+   │       ├──► Workspace / Tools / Patches / Git / Process (workspace/, tools/, patches/, git/, process/)
+   │       └──► SQLite Storage (storage/)
+   └──► AppState & Cancellation Registry (Tokio runtime + CancellationToken map)
+```
+
+Start with clean internal Rust modules inside `apps/desktop/src-tauri/src/` (splitting into `crates/*` workspace crates only when compilation or reuse boundaries demand it, avoiding premature empty crates).
+
+### Application Initialization & Graceful Shutdown Behavior
+
+1. **Startup Sequence (`setup` hook):**
+   - Initialize redacted structured logger (`correlation_id`, masked credential filter).
+   - Resolve platform app-data directory (`%APPDATA%\ARPCODE` on Windows) and open SQLite connection (`PRAGMA foreign_keys = ON`, `WAL`, `busy_timeout = 5000`).
+   - Run transactional `schema_migrations` (`0001_initial.sql`) with SHA-256 checksum verification; abort startup safely with diagnostic error if migration fails.
+   - Run orphan recovery: transition any non-terminal `turns` (`Created`, `Validating`, `Streaming`, `ToolPending`, `ToolRunning`, `WaitingApproval`) to `Interrupted` and pending `approvals` to `Cancelled`, updating affected `sessions` to `Interrupted`.
+   - Hydrate non-secret `provider_configs`, cached `model_cache`, `settings`, and recent `projects` into `AppState`.
+   - Build main desktop window with restrictive `capabilities/default.json` and CSP; emit ready state to React.
+2. **Graceful Shutdown Sequence (`RunEvent::ExitRequested` / window close):**
+   - Trigger global shutdown `CancellationToken` for all active turns.
+   - Terminate active child process trees (`ProcessManager` job objects on Windows) with bounded wait.
+   - Persist `TurnStatus::Interrupted` and partial assistant/tool output in SQLite (`SessionStatus::Interrupted`) without rolling back already-applied patches.
+   - Run `PRAGMA wal_checkpoint(TRUNCATE)` and close SQLite pool cleanly before process exit.
 
 ## 5. Main runtime flows
 
@@ -124,12 +154,12 @@ Every event has schema version, event ID, session ID, turn ID, monotonic per-tur
 
 ## 7. Concurrency and lifecycle
 
-- One active turn per session in MVP.
-- Bound concurrent sessions/tools.
-- Keep DB transactions short; never hold them over network/process I/O.
-- Each active turn owns cancellation tokens and child handles.
-- Graceful shutdown cancels work and persists interrupted state.
-- On restart, orphaned turns become interrupted unless safe resume is proven.
+- One active turn per session in v1 (reject concurrent `session_send_message` on the same `session_id` with typed `invalid_input`/`conflict` error).
+- Bound concurrent active sessions/tools (`Semaphore` / bounded task pool) and isolate turn execution contexts by `(session_id, turn_id)`.
+- Keep SQLite transactions short (< 50 ms); never hold a DB lock or transaction across provider HTTPS I/O, filesystem scans, or child process execution.
+- Each active turn owns a `tokio_util::sync::CancellationToken`, monotonic `AtomicU64` sequence counter, and active child-process handle registry.
+- Mode switches (`session_set_mode`) acquire the session policy lock atomically so an active tool request cannot exploit a mode-switch race (`ADR-005`).
+- Graceful shutdown cancels work, terminates child process trees, and persists `Interrupted` state; restart recovers orphaned turns as `Interrupted`.
 
 ## 8. Error model
 

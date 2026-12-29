@@ -20,11 +20,11 @@ Initial estimates; revise after repository audit and threat model.
 | R-014 | DB migration corrupts history. | Low | Critical | Versioned migrations, backups, upgrade/recovery tests. |
 | R-015 | OS keychain differs across supported platforms. | Medium | High | Windows 10/11 Credential Manager first; isolated OS trait for future macOS/Linux verification. |
 | R-016 | Scope delays first usable release. | High | Medium | Lock P0; defer editor, sync, marketplace and multi-agent features. |
-| R-017 | Visual parity / missing reference screenshots (`SPEC-004`–`008`, `REL-003`). | High | Medium | Original 3 screenshots absent from repo; follow `docs/02-ux-ui-specification.md` tokens/rules and record missing images as final visual QA blocker until supplied. |
+| R-017 | Visual parity between built app and reference screens (`REL-003`). | Medium | Medium | **Stage 2 calibrated (2026-12-29):** After Gate B conditional exception, all 3 screenshots were added to `docs/references/*.png` and tokens calibrated (`SPEC-008`); run final implemented-UI visual comparison in Stage 5 (`REL-003`). |
 | R-018 | User assumes all prompt data stays local. | Medium | High | Provider data-transfer disclosure, show provider/model, no silent failover. |
 | R-019 | Process behaviour differs across OSs. | Medium | High | Process abstraction, Windows-first verification, structured argv, avoid shell assumptions. |
-| R-020 | Existing uncommitted work lost during restructuring. | Low | Critical | **Phase 0 mitigated (2026-12-29):** `.git` initialized on `main` (`origin` set, `.gitignore` added); awaiting explicit user authorization for baseline commit. |
-| R-021 | Sandboxed `vswhere` misses MSVC lookup during Rust/C++ builds. | Medium | Medium | VS 2022 Community MSVC `14.44.35207` (`cl.exe`/`link.exe`) and Windows SDK `10.0.26100.0` verified on disk; initialize `vcvars64.bat` or run builds in non-sandboxed VS environment if COM lookup fails. |
+| R-020 | Existing uncommitted work lost during restructuring. | Low | Critical | **Stage 0/1 committed (`9838511`, `d96ddad`):** Local Git baseline active on `main`; Stage 2 changes tracked in working tree pending explicit commit authorization. |
+| R-021 | Sandboxed `vswhere` COM lookup vs. unverified Stage 3 Rust build. | Medium | Medium | VS 2022 Community MSVC `14.44.35207` (`cl.exe`/`link.exe`) and Windows SDK `10.0.26100.0` verified on disk; build remains **not verified** until Stage 3 `cargo`/`tauri` compilation smoke test passes (using `vcvars64.bat` or non-sandboxed VS shell if needed). |
 
 ## Automatic release blockers
 

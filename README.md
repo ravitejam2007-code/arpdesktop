@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026 (Stage 0/1 Reconciled: 29 December 2026)  
-**Status:** Stage 0 (Gate A) committed locally; Stage 1 (Gate B) specifications & ADRs reconciled — awaiting Gate B approval before Stage 2/3 scaffolding.
+**Prepared:** 25 December 2026 (Stage 2 Design Completed: 29 December 2026)  
+**Status:** Stage 0/1 committed locally (`9838511`, `d96ddad`); Stage 2 System & UI Design (including `docs/references/*.png` visual calibration) complete — awaiting Stage 3 Foundation approval.
 
 ## Purpose
 

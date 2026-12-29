@@ -4,18 +4,20 @@
 
 Prove the product is usable, correct, recoverable, secure and visually consistent with the supplied references. Because model output is nondeterministic, test application behaviour with fake providers and fixtures; use real-provider smoke tests separately.
 
-## 2. Test pyramid
+## 2. Test pyramid and Stage 2 Testing Architecture
 
-| Level | Focus | Examples |
-|---|---|---|
-| Unit | Pure logic/state | Mode policy, slash parser, event reducer, path validator, patch hash, redaction. |
-| Component | UI behaviour | Composer, selector, palette, tool card, diff. |
-| Contract | Rust/TypeScript agreement | IPC payloads, events, error mapping, provider adapter. |
-| Integration | Module interaction | SQLite, mock provider, workspace fixtures, Git and process runner. |
-| E2E | Full user journeys | Open project → provider → prompt → patch review. |
-| Security | Adversarial behaviour | Traversal, symlink, injection, secret leak, forged IPC, stale patch. |
-| Compatibility | OS/window | Install/run, DPI, resize, path formats and process cancellation. |
-| Usability/accessibility | Human task quality | Keyboard-only, contrast, screen reader labels, focus. |
+Mapped across [REQUIREMENT_TRACEABILITY_MATRIX.md](audits/REQUIREMENT_TRACEABILITY_MATRIX.md):
+
+| Level | Tooling / Runner | Focus | Examples |
+|---|---|---|---|
+| Frontend Unit & Component | Vitest + React Testing Library (`npm test`) | UI components, reducer, keyboard/IME, safe Markdown | Composer, selectors, palette, tool/command cards, diff viewer, duplicate/gap reducer, XSS sanitization. |
+| Backend Unit | Rust `cargo test` | Pure logic/state without WebView | State machine transitions, Plan/Build policy, SHA-256 `action_hash`, path/junction validation, log redaction. |
+| Contract | `cargo test` + Vitest fixtures | Rust/TypeScript wire parity | Golden JSON serialization for all `29` commands, `22` events, `18` error codes, and `ApprovalPayload` variants. |
+| Integration | `cargo test` + SQLite + `FakeProvider` | Module interaction | `0001_initial.sql` migrations, orphan recovery, SSE fixtures, temporary Git/workspace fixtures, `ProcessManager` tree kill. |
+| Security | Adversarial Rust & Frontend suites | Boundary attacks | Traversal, Windows junctions, forged IPC, Plan mutation, tampered `action_hash`, shell/arg injection, canary key scans. |
+| E2E | Tauri + `FakeProvider` + fixture repo | Full `19` user journeys | Open repo -> `FakeProvider` -> stream -> `@` -> Plan reject -> Build propose/reject/apply/stale/revert -> `run_command` -> cancel -> `/compact` -> restart -> Git diff. |
+| Visual / Compatibility | Screenshot & OS resize checks | Windows 10/11 + reference PNG parity | Compare built UI against `docs/references/01..03*.png`, resize (`1280`–`< 640px`), high DPI, NSIS/MSI install/upgrade/uninstall. |
+| Usability / Accessibility | Keyboard & ARIA audit | Human task quality | Keyboard-only traversal, focus trap/restore, contrast, screen reader announcements, reduced motion. |
 
 ## 3. Test fixtures
 
@@ -89,7 +91,10 @@ Test traversal/encoded traversal/mixed separators; symlink/Windows junction esca
 
 ## 6. Visual/responsive QA
 
-Compare the Home, Session and Command Palette screens against references. *(Visual QA blocker `R-017`: original 3 screenshots must be added to `docs/references/` before final visual comparison sign-off.)*
+Compare the built Home, Conversation and Command Palette screens against the calibrated references stored in `docs/references/`:
+- [01-home-screen.png](references/01-home-screen.png) (`967 × 763`)
+- [02-conversation-screen.png](references/02-conversation-screen.png) (`969 × 763`)
+- [03-command-palette.png](references/03-command-palette.png) (`963 × 745`)
 
 Suggested test widths: 1280, 1100, 967, 800, 720 and 640 logical px, plus smallest supported size. Suggested heights: 900, 763, 650 and compact height. Test actual DPI/scaling options.
 

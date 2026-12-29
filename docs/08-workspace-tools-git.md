@@ -24,6 +24,14 @@ Every tool registered in Rust must define: unique `id`, `description`, typed `in
 
 Exclude `delete_directory`, `git_reset`, `git_clean`, `git_stash`, `git_commit`, `git_push`, destructive checkout, arbitrary network, registry editing and global config changes from MVP.
 
+### Initial Context Limits & Secret Exclusions (`ContextEngine`)
+- Default limits (refined in Stage 5 benchmarks): `max_file_read_bytes = 256 KiB`, `max_context_total_bytes = 512 KiB`, `max_context_files = 20`, `max_search_matches = 200`, `max_tool_output_bytes = 64 KiB`.
+- Default excluded paths/patterns: `.git/`, `node_modules/`, `target/`, `dist/`, `build/`, `.env`, `.env.*` (except explicit `.env.example`), `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `.npmrc`, `.pypirc`, cloud credential configs, and binary/non-UTF-8 files.
+
+### Hash-Bound Approval Calculation (`ApprovalManager`)
+- Every pending approval (`ApplyPatch`, `RevertPatch`, `RunCommand`) computes `action_hash = SHA-256(canonical_json(action_kind, target_id, exact_payload))` (`patch_id` + ordered file hashes for patches; exact `executable`, `args`, `cwd`, `timeout_ms` for commands).
+- `approval_resolve` and `patch_apply`/`patch_revert`/`run_command` verify both `approval_id` status (`Pending`) and `action_hash` equality inside a SQLite transaction before execution.
+
 ## 3. File access controls
 
 - Canonicalise requested path and ensure it remains under approved root.

@@ -119,23 +119,49 @@ Every screen and flow must explicitly design and handle:
 - **Git / filesystem:** no Git repository; Git binary unavailable; detached HEAD; excluded/secret/large/binary/invalid-UTF-8 file.
 - **Layout / accessibility:** narrow window (`< 640px`), high DPI/text scale, keyboard-only navigation, reduced motion.
 
-## 7. Design tokens (`SPEC-008` — provisional semantic schema)
+## 7. Design tokens (`SPEC-008` — calibrated from `docs/references/*.png`)
 
-> **Visual Reference Blocker (`R-017`):** The three original ARPCODE screenshots are not yet stored inside the repository (`docs/references/`). The centralized CSS token architecture below governs v1 light-mode styling based on One UI 9.5 principles; final hex/pixel calibration and screenshot diff verification (`SPEC-008`, `REL-003`) remain blocked until the screenshots are supplied. Do not claim pixel-perfect parity before that comparison.
+Calibrated directly from the three supplied reference screenshots stored in `docs/references/`:
+- [01-home-screen.png](references/01-home-screen.png) (`967 × 763` px)
+- [02-conversation-screen.png](references/02-conversation-screen.png) (`969 × 763` px)
+- [03-command-palette.png](references/03-command-palette.png) (`963 × 745` px)
 
-Use centralized CSS variables in `styles/tokens.css` (zero scattered arbitrary colors across components):
+> **Visual Parity Scope Note:** `SPEC-008` token calibration against the reference PNGs is complete; pixel-level comparison of the *built* desktop application against `docs/references/*.png` remains scheduled for Stage 5 (`REL-003`). Never claim implemented pixel accuracy until `REL-003` runs against the live WebView build.
 
-| Token Group | Required CSS Tokens | Purpose |
+Use centralized CSS variables in `apps/desktop/src/styles/tokens.css` (zero scattered arbitrary colors across components):
+
+| Token | Calibrated Value | Visual Source / Role |
 |---|---|---|
-| Backgrounds & surfaces | `--app-bg`, `--surface-primary`, `--surface-secondary`, `--surface-elevated` | Soft neutral canvas and crisp white focus/card surfaces |
-| Text hierarchy | `--text-primary`, `--text-secondary`, `--text-muted`, `--text-inverse` | High-contrast body, metadata, and accent button text |
-| Borders & focus | `--border-subtle`, `--border-strong`, `--focus-ring` | Quiet 1px boundaries and high-visibility keyboard focus indicator |
-| Status & accents | `--accent`, `--accent-hover`, `--success`, `--warning`, `--danger` | ARPCODE action accent and dot+text status semantics |
-| Diff semantics | `--diff-add-bg`, `--diff-add-text`, `--diff-del-bg`, `--diff-del-text` | Accessible additions/removals in structured diff viewer |
-| Typography | `--font-sans`, `--font-mono`, `--text-xs`..`--text-xl`, `--font-weight-regular`..`--font-weight-semibold` | System UI stack + monospace for paths/code/commands |
-| Spacing & geometry | `--space-1`..`--space-12`, `--radius-control`, `--radius-card`, `--radius-dialog`, `--composer-max-width` | 4px spacing scale and consistent rounded geometry |
-| Elevation, motion & layers | `--shadow-subtle`, `--shadow-dialog`, `--duration-fast`, `--duration-base`, `--z-base`, `--z-overlay`, `--z-modal` | Minimal elevation, restrained transitions, predictable layering |
-| Breakpoints | `--bp-compact` (`640px`), `--bp-medium` (`800px`), `--bp-wide` (`1100px`) | Responsive desktop thresholds |
+| `--app-bg` | `#F2F2F7` | Full-window soft neutral canvas across all 3 screens |
+| `--surface-primary` | `#FFFFFF` | Composer card, message card, diff card, and palette dialog |
+| `--surface-secondary` | `#E9E9EF` | Toolbar pills (`+`, `Build`/`Plan` housing, provider/model pills) |
+| `--surface-selected` | `#E5E5EC` | Palette tab strip (`Slash Commands (/)`) and highlighted active row |
+| `--surface-header` | `#FBFBFC` | Compact conversation top header (`36px`–`44px` height) |
+| `--border-subtle` | `#ECECF1` | Quiet 1px card/dialog borders (edge transition `#E4E4EA`–`#ECECF1`) |
+| `--border-strong` | `#D9DAED` | Segmented border & subtle divider contrast |
+| `--focus-ring` | `#1C1C1E` (2px offset ring) | High-visibility keyboard focus indicator |
+| `--text-primary` | `#1C1C1E` | Body prose, headings, active labels, dark primary action |
+| `--text-secondary` | `#67696C` | Secondary metadata, descriptions, inactive selector text |
+| `--text-muted` | `#76767E` | `ARPCODE` wordmark (`#76767E`), timestamps, shortcut hints (`Ctrl+K`, `ESC`) |
+| `--text-inverse` | `#FFFFFF` | Icon/text inside dark `#1C1C1E` Send circle button |
+| `--accent` / `--accent-hover` | `#1C1C1E` / `#2C2C2E` | Primary Send/Stop circular button & high-contrast action indicator |
+| `--success` | `#156D4E` (`#2B7B5F` bright) | `• clean` indicator, `Ready` dot, `4 passed` test badge |
+| `--warning` | `#C96F30` | `• 1 modified` working-tree status dot and count |
+| `--danger` | `#CA3F4D` | Error badge, destructive deletion alerts, diff removal accent |
+| `--diff-add-text` / `--diff-add-bg` | `#2B7B5F` / `rgba(43, 123, 95, 0.08)` | Structured diff `+` added lines |
+| `--diff-del-text` / `--diff-del-bg` | `#CA3F4D` / `rgba(202, 63, 77, 0.08)` | Structured diff `-` removed lines |
+| `--font-sans` | `system-ui, -apple-system, "Segoe UI", sans-serif` | Clean Windows/cross-platform UI font stack |
+| `--font-mono` | `"Cascadia Code", "JetBrains Mono", Consolas, monospace` | Paths, timestamps, diff line numbers, tool/command lines, shortcuts |
+| `--text-xs`..`--text-xl` | `11px`, `12px`, `13px`, `14px`, `16px`, `22px` | Scaled typography (`22px` wordmark with `0.35em` letter-spacing) |
+| `--font-weight-*` | `400`, `500`, `600` | Regular body, medium pills/titles, semibold labels |
+| `--space-1`..`--space-12` | `4px` base (`4, 8, 12, 16, 20, 24, 32, 48px`) | Comfortable One UI-inspired breathing room |
+| `--radius-control` / `card` / `dialog` / `pill` | `10px` / `16px` / `16px` / `9999px` | Consistent rounded controls, cards (`16px`), and full pill buttons |
+| `--composer-home-max-w` / `--composer-conv-max-w` | `580px` / `640px` | Calibrated from `578px` Home card & `639px` Conversation card at ~`967px` width |
+| `--palette-max-w` | `506px` | Calibrated from `506 × 297` px Command Palette dialog |
+| `--shadow-subtle` / `--shadow-dialog` | `0 1px 3px rgba(28,28,30,0.04)` / `0 12px 32px rgba(28,28,30,0.10)` | Restrained neutral elevation without glow |
+| `--duration-fast` / `--duration-base` | `120ms` / `180ms` | Restrained transitions (disabled under `prefers-reduced-motion`) |
+| `--z-base` / `--z-overlay` / `--z-modal` | `1` / `20` / `50` | Deterministic stacking for sticky composer, palette, and approval modals |
+| `--bp-compact` / `--bp-medium` / `--bp-wide` | `640px` / `800px` / `1100px` | Responsive breakpoint thresholds |
 
 Typography: system UI font stack; monospace for code/path/commands. Avoid proprietary font embedding without licensing review. Use weight/contrast for hierarchy, and support OS text scaling. Avoid heavy gradients, neon colors, decorative glassmorphism, marketing sections, or Samsung branding/logos.
 

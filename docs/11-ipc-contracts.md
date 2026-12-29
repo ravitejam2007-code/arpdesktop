@@ -1,11 +1,11 @@
 # 11 — Frontend / Backend IPC Contracts
 
-## 1. Contract rules
+## 1. Contract rules and serialization conventions
 
 - Tauri commands are request/response operations; Tauri events carry streaming/progress.
-- Every payload is typed and versioned.
+- **Wire Serialization Convention:** All Rust request/response structs, event envelopes, error envelopes, and tagged enums use `#[serde(rename_all = "snake_case")]` (with `#[serde(tag = "kind", content = "payload", rename_all = "snake_case")]` for discriminated unions). Timestamps use RFC 3339 strings (`YYYY-MM-DDTHH:MM:SS.sssZ`), and entity IDs use opaque UUID strings.
 - Rust is authoritative for validation and permission.
-- Synchronise Rust/TypeScript contracts through code generation if stable; otherwise maintain shared serialisation fixtures and contract tests.
+- **Contract Synchronization Strategy:** Maintain Rust domain/IPC definitions alongside canonical TypeScript types in `apps/desktop/src/types/ipc.ts` and thin wrappers in `apps/desktop/src/ipc/`. Every command request/response, event payload, and error code must pass golden JSON fixture round-trip tests in both `cargo test` and Vitest runtime validation.
 - Never return raw keys, broad filesystem capability or arbitrary process handle to frontend.
 
 ## 2. Reconciled command catalogue (`29` commands)
@@ -118,16 +118,86 @@ Standardized error `code` categories: `invalid_input`, `not_found`, `permission_
 ## 7. Domain types (unified across Rust, SQLite & TypeScript)
 
 ```text
-AgentMode     = Plan | Build
-SessionStatus = Ready | Working | NeedsApproval | Interrupted | Failed
-TurnStatus    = Created | Validating | Streaming | ToolPending | ToolRunning | WaitingApproval | Completed | Cancelled | Interrupted | Failed
-ToolStatus    = Requested | SchemaValidated | Denied | AwaitingApproval | Approved | Running | Succeeded | Failed | Cancelled
-PatchStatus   = Proposed | AwaitingApproval | Approved | Rejected | Applied | Reverted | Stale | Failed
-ProviderId    = Fake | Anthropic | OpenRouter | OpenAI | Google
-ApprovalKind  = ApplyPatch | RevertPatch | RunCommand
+AgentMode      = Plan | Build
+SessionStatus  = Ready | Working | NeedsApproval | Interrupted | Failed
+TurnStatus     = Created | Validating | Streaming | ToolPending | ToolRunning | WaitingApproval | Completed | Cancelled | Interrupted | Failed
+ToolStatus     = Requested | SchemaValidated | Denied | AwaitingApproval | Approved | Running | Succeeded | Failed | Cancelled
+ApprovalStatus = Pending | Approved | Rejected | Stale | Cancelled
+PatchStatus    = Proposed | AwaitingApproval | Approved | Rejected | Applied | Reverted | Stale | Failed
+ProviderId     = Fake | Anthropic | OpenRouter | OpenAI | Google
+ApprovalKind   = ApplyPatch | RevertPatch | RunCommand
 ```
 
 `ProviderId::Fake` is enabled only for development/test suites and clearly labeled; never treat mock provider data as production AI behavior. Use exhaustive enums; reject unknown critical state values. See [01-product-requirements.md](01-product-requirements.md) § 4 for the exact mapping from backend enums to the 9 user-facing UI states.
+
+### Canonical Rust & TypeScript Wire Contracts
+
+```rust
+// Rust wire structs/enums (serde(rename_all = "snake_case"))
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentMode { Plan, Build }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderId { Fake, Anthropic, Openrouter, Openai, Google }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalDecision { Approve, Reject }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "details", rename_all = "snake_case")]
+pub enum ApprovalPayload {
+    ApplyPatch { patch_id: String, files: Vec<PatchFileSummary> },
+    RevertPatch { patch_id: String, files: Vec<PatchFileSummary> },
+    RunCommand { executable: String, args: Vec<String>, cwd: String, timeout_ms: u64 },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EventEnvelope<T> {
+    pub schema_version: u16,
+    pub event_id: String,
+    pub session_id: String,
+    pub turn_id: Option<String>,
+    pub sequence: u64,
+    pub occurred_at: String,
+    pub kind: String,
+    pub payload: T,
+}
+```
+
+```typescript
+// TypeScript contracts (apps/desktop/src/types/ipc.ts)
+export type AgentMode = "plan" | "build";
+export type ProviderId = "fake" | "anthropic" | "openrouter" | "openai" | "google";
+export type SessionStatus = "ready" | "working" | "needs_approval" | "interrupted" | "failed";
+export type TurnStatus =
+  | "created" | "validating" | "streaming" | "tool_pending" | "tool_running"
+  | "waiting_approval" | "completed" | "cancelled" | "interrupted" | "failed";
+export type ToolStatus =
+  | "requested" | "schema_validated" | "denied" | "awaiting_approval"
+  | "approved" | "running" | "succeeded" | "failed" | "cancelled";
+export type PatchStatus =
+  | "proposed" | "awaiting_approval" | "approved" | "rejected"
+  | "applied" | "reverted" | "stale" | "failed";
+
+export type ApprovalDetails =
+  | { kind: "apply_patch"; details: { patch_id: string; files: PatchFileSummary[] } }
+  | { kind: "revert_patch"; details: { patch_id: string; files: PatchFileSummary[] } }
+  | { kind: "run_command"; details: { executable: string; args: string[]; cwd: string; timeout_ms: number } };
+
+export interface EventEnvelope<K extends string = string, P = unknown> {
+  schema_version: number;
+  event_id: string;
+  session_id: string;
+  turn_id: string | null;
+  sequence: number;
+  occurred_at: string;
+  kind: K;
+  payload: P;
+}
+```
 
 ## 8. Contract tests
 

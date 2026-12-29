@@ -30,6 +30,59 @@ apps/desktop/src/
 
 Create modules only when their responsibilities are implemented; avoid empty scaffolding layers.
 
+### Complete Component Hierarchy (Stage 2 UI Architecture)
+
+```text
+AppRoot (ErrorBoundary, KeyboardShortcutProvider, AppStateProvider)
+├── HomeScreen
+│   ├── TopUtilityBar (SettingsTriggerButton, SessionHistoryTrigger)
+│   ├── BrandWordmark ("ARPCODE")
+│   ├── PromptComposer (shared — home variant, max-width 580px)
+│   └── WorkspaceMetadataBar
+│       ├── WorkspaceSelector (FolderIcon + ProjectName + dropdown/open picker)
+│       ├── GitBranchBadge (BranchIcon + branch / detached HEAD / non-Git / unavailable)
+│       ├── GitWorkingTreeIndicator (dot + clean / modified / error text)
+│       └── WorkspaceFullPathLabel (truncated gracefully on narrow widths)
+├── ConversationScreen
+│   ├── SessionHeader (36–44px compact top bar)
+│   │   ├── SessionTitleGroup (BrandMini + SessionTitle + RenameAction + ModeBadge)
+│   │   └── SessionStatusGroup (ExecutionStatusPill + TokenUsageIndicator + CompactionBadge + PaletteHintPill)
+│   ├── MessageViewport (bounded/virtualized scroll container + auto-scroll observer)
+│   │   ├── CompactionSummaryBanner (expandable non-destructive /compact summary + cloud note)
+│   │   ├── TurnItemList
+│   │   │   ├── UserMessageCard (timestamp + prompt text + attached @ chips)
+│   │   │   ├── AssistantResponseBlock (provider/model label + elapsed time when measured)
+│   │   │   │   ├── ToolActivityCardList (ToolActivityCard per tool: status icon, tool, target, duration/summary)
+│   │   │   │   ├── CommandOutputCard (executable, args, cwd, bounded streaming stdout/stderr, truncation marker, exit code)
+│   │   │   │   ├── PatchReviewCard (file paths, +/- counts, PatchStatus badge, DiffViewer, Approve/Reject/Revert controls)
+│   │   │   │   ├── SafeMarkdownRenderer (sanitized prose + syntax-highlighted CodeBlock + safe external-link check)
+│   │   │   │   └── ErrorNoticeCard (typed message, retry guidance, correlation_id)
+│   │   │   └── LoadingSkeleton / StreamingIndicator
+│   │   └── ReturnToLatestButton (shown when auto-scroll paused on upward manual scroll)
+│   ├── StickyComposerDock (max-width 640px)
+│   │   ├── PromptComposer (shared — conversation variant)
+│   │   └── WorkspaceMetadataBar (compact footer variant)
+├── Shared PromptComposer
+│   ├── ContextChipsBar (removable @ file/folder chips with missing/stale warnings)
+│   ├── ComposerTextarea (multiline, IME-safe, auto-height w/ internal scroll, placeholder)
+│   └── ComposerToolbar
+│       ├── AttachContextButton ("+" button)
+│       ├── ModeSegmentedControl ("• Build" / "Plan")
+│       ├── ProviderSelector (Anthropic / OpenRouter / OpenAI / Google / Fake in dev-test)
+│       ├── ModelSelector (filtered by provider + compatibility metadata + missing-key prompt)
+│       └── SendStopButton (Enter hint + circular #1C1C1E send icon / Stop action during active turn)
+└── Overlays & Dialogs (modal focus trap + Escape restore)
+    ├── CommandPaletteDialog (max-width 506px)
+    │   ├── PaletteQueryInput (icon + "/" or "@" query + "ESC" pill)
+    │   ├── PaletteTabs ("Slash Commands (/)" | "Project Context (@)")
+    │   ├── SlashCommandList (/plan, /build, /model, /diff, /compact + shortcut hints)
+    │   ├── ProjectContextList (searchable workspace files/dirs + exclusion reasons)
+    │   └── PaletteFooter ("Navigate · Execute" hints + project/branch summary)
+    ├── DiffViewerModal (/diff full workspace + agent-patch inspection tabs, line numbers, additions/deletions)
+    ├── ApprovalDialog (discriminated ApplyPatch / RevertPatch / RunCommand details, action_hash badge, Approve/Reject)
+    └── ProviderSettingsDialog (BYOK key input, reveal/hide, Test Connection, Clear Key, default model, diagnostics export)
+```
+
 ## 3. Frontend milestones
 
 ### FE-0 — Foundation

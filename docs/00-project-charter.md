@@ -73,7 +73,7 @@ ARPCODE Desktop is a local-first AI coding workspace. It lets a developer work w
 
 ## Assumptions requiring validation
 
-- Screenshots are the visual authority for v1. *(Stage 1 note: the three screenshot files are not currently stored in the repository; `docs/02-ux-ui-specification.md` governs initial light-mode tokens, and final visual parity verification remains blocked on `R-017` until screenshots are supplied.)*
+- Screenshots are the visual authority for v1. *(Stage 2 calibrated 2026-12-29: the three reference screenshots are stored in `docs/references/01-home-screen.png`, `02-conversation-screen.png`, `03-command-palette.png` and calibrated into CSS tokens in `docs/02-ux-ui-specification.md`; implemented-UI visual parity runs in Stage 5 `REL-003`.)*
 - **Stage 0/1 Resolved Scope Decisions (2026-12-29):**
   - Standalone greenfield Tauri 2 + React + TypeScript (strict) + Vite + Rust desktop application (`ADR-001`); no legacy ARPCODE TUI or CLI is imported or maintained.
   - Windows 10/11 is the initial target operating system; macOS and Linux support are future platforms claimed only after verification.

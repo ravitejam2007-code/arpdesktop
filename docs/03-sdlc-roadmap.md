@@ -30,21 +30,19 @@ Activities:
 
 Deliverables: reconciled SRS/storage/IPC specs, approved P0/P1 scope, traceability matrix and updated product backlog.
 
-**Exit gate:** every P0 has acceptance criteria and a test strategy; no open contract contradiction blocks Stage 2/3.
+**Exit gate:** every P0 has acceptance criteria and a test strategy; no open contract contradiction blocks Stage 2/3. *(Gate B conditional exception recorded 2026-12-29 allowing Stage 2 design; the 3 reference PNGs were subsequently supplied in `docs/references/`, resolving `SPEC-008` token calibration.)*
 
-### Stage 2 — UX, architecture and threat design
+### Stage 2 — UX, architecture and threat design *(Completed 2026-12-29)*
 **Objective:** define screens, module boundaries and security controls before implementation.
 
 Activities:
-- Recreate the three reference screens as desktop layouts.
-- Specify empty, working, error, approval and resize states.
-- Define Rust domain types, Tauri command/event envelopes and provider interface.
-- Threat-model files, processes, IPC, secrets, model-generated tool calls and patch apply.
-- Record ADRs for shell, storage, providers, streaming and patch approval.
+- Saved and visually calibrated the three reference screens (`docs/references/01-home-screen.png`, `02-conversation-screen.png`, `03-command-palette.png`) in [02-ux-ui-specification.md](02-ux-ui-specification.md), resolving `SPEC-008`.
+- Defined complete frontend component hierarchy ([05-frontend-plan.md](05-frontend-plan.md)) and empty/working/error/approval/compact/resize states.
+- Finalized directional system architecture, Rust module hierarchy, startup/shutdown lifecycle ([04-system-architecture.md](04-system-architecture.md)), concrete `0001_initial.sql` DDL for all `13` tables ([09-data-storage.md](09-data-storage.md)), unified Rust/TypeScript wire types for `29` IPC commands and `22` events ([11-ipc-contracts.md](11-ipc-contracts.md)), all `12` state machine lifecycles + Windows build procedure ([06-backend-plan.md](06-backend-plan.md)), agent/provider/tool schemas ([07-ai-provider-agent-runtime.md](07-ai-provider-agent-runtime.md), [08-workspace-tools-git.md](08-workspace-tools-git.md)), Tauri capabilities/CSP threat controls ([10-security-privacy.md](10-security-privacy.md)), and multi-layer QA architecture ([12-testing-qa.md](12-testing-qa.md)).
 
-Deliverables: UX specification, component inventory, architecture diagram, IPC contract, threat model and ADRs.
+Deliverables: calibrated UX specification & tokens, frontend/backend hierarchies, `0001_initial.sql` DDL, typed IPC contracts, state machines, security/CSP design, testing architecture, and `ADR-001`–`ADR-008`.
 
-**Exit gate:** frontend/backend can implement against stable contracts; no privileged capability exists without a policy.
+**Exit gate:** frontend/backend can implement against stable contracts; no privileged capability exists without a policy. *(Stage 2 completed 2026-12-29; awaiting user approval to start Stage 3 foundation scaffolding.)*
 
 ### Stage 3 — Foundation and developer experience
 **Objective:** create a repeatable development environment.
