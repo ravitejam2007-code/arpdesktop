@@ -18,49 +18,52 @@ Use the general principles of focus, natural interaction, comfortable readabilit
 
 Do not use Samsung logo, proprietary icons or Samsung branding. Establish ARPCODE's own identity.
 
-## 3. Screen A — Home / project start
+## 3. Screen A — Home / project start (`SPEC-004`)
 
 ### Layout
-1. Full-window neutral background.
-2. ARPCODE wordmark centered horizontally with generous vertical space.
-3. Primary composer centered beneath it with a constrained max width.
+1. Full-window neutral background (light mode prioritized for v1).
+2. ARPCODE wordmark centered horizontally with generous vertical space and settings trigger access.
+3. Primary composer centered beneath it with a constrained max width (`Ask anything, / for commands, @ for context...`).
 4. Composer content area plus toolbar containing:
    - `+` context/attachment button;
    - Build/Plan segmented selector;
    - provider selector;
    - model selector;
    - Enter/send action.
-5. Metadata row below composer: project/folder, Git branch, clean/modified/unavailable state and full path where space permits.
+5. Metadata row below composer: project/folder selector trigger, Git branch, clean/modified/non-Git/unavailable state and full path where space permits.
 
 ### Behaviour
-- Suggested placeholder: `Ask anything, / for commands, @ for context...`
-- Enter sends; Shift+Enter inserts newline.
+- Enter sends; Shift+Enter inserts newline; respect IME composition.
 - `+` opens only approved context/attachment actions.
 - Build/Plan selected state is programmatic and visible.
-- Provider change refreshes available models.
-- No project means show an explicit open-folder state; never fake a path or branch.
-- No configured provider key means show a setup state and a clear route to settings.
+- Provider change refreshes available models from the hybrid curated/cached catalogue.
+- Opening a folder validates the canonical root and fetches Git info without automatically transmitting any project contents to an AI provider.
+- No project means show an explicit open-folder state; prevent invalid submissions; never fake a path or branch.
+- No configured provider or missing/invalid credential means show an explicit setup/error state and direct route to Provider Settings.
+- Valid submission transitions cleanly to Screen B (Active session).
 
-## 4. Screen B — Active session
+## 4. Screen B — Active session (`SPEC-005`)
 
 ### Header
-- Left: ARPCODE identity and session/task title.
-- Right: Ready/Working/Needs approval/Error, token usage/limit when known, palette shortcut hint.
+- Left: ARPCODE identity, session/task title (with rename/delete affordance in session list/controls), and active project/mode badge.
+- Right: Ready/Working/Needs approval/Interrupted/Error status pill, token usage/limit when known, `/compact` summary indicator when compacted, and `Ctrl+K` palette shortcut hint.
 - Mark token count as approximate when computed locally rather than returned by provider.
 
 ### Conversation
-- Constrained reading width; code and diff may use more available width.
+- Constrained reading width; code and structured diff viewers may use wider container space.
+- Bounded/virtualized message list support for long conversations without UI lag.
 - User prompt is visually distinct.
-- Assistant response supports readable prose and code blocks.
-- Tool activity cards show name, target summary, state, measured duration and concise result.
-- Keep raw stdout collapsed/bounded with an explicit truncation marker.
-- Patch card shows file name, change counts, status and diff affordance.
-- Tool failures remain visible in conversation history.
+- Assistant response renders safe Markdown and syntax-highlighted code blocks (never executing HTML or exposing/claiming private chain-of-thought).
+- Tool activity cards show tool name, target summary, execution status (`Requested`/`Running`/`Succeeded`/`Failed`/`Cancelled`/`Denied`), measured duration and concise result.
+- Command execution cards show exact `executable`, `args`, `cwd`, approval request/decision controls, bounded streaming stdout/stderr with explicit truncation markers, and exit code.
+- Patch cards show affected file paths, additions/deletions counts, status (`Proposed`/`AwaitingApproval`/`Approved`/`Applied`/`Rejected`/`Reverted`/`Stale`/`Failed`), structured line-level diff viewer, Approve/Reject controls, and tracked Revert affordance when `Applied`.
+- Tool failures and error cards remain visible in conversation history with safe diagnostic/correlation IDs.
+- Auto-scroll follows new streaming output while the user is at the bottom; manual upward scroll pauses auto-scroll and shows a non-intrusive `Return to latest` control.
 
 ### Persistent composer
 - Anchored at bottom of session content.
 - Displays removable `@` context chips.
-- Supports prompt, attachments, mode, provider/model and Send/Stop.
+- Supports prompt, attachments, mode (`Build`/`Plan`), provider/model and `Send`/`Stop` (preventing duplicate submissions while active).
 - Grows to a max height, then scrolls internally.
 - Must not cover the last message or steal focus on async updates.
 - Resizing preserves draft, caret, selection and context chips.
@@ -71,63 +74,70 @@ Do not use Samsung logo, proprietary icons or Samsung branding. Establish ARPCOD
 - Display elapsed time only when measured.
 - Never invent exact provider token usage.
 
-## 5. Screen C — Command palette
+## 5. Screen C — Command palette (`SPEC-006`)
 
 ### Invocation
 - `/` opens Slash Commands.
 - `@` opens Project Context.
-- `Ctrl+K` opens palette globally; `Escape` closes.
-- Preserve unsent prompt text and selected context.
+- `Ctrl+K` opens palette globally; `Escape` closes and restores prior focus.
+- Preserve unsent prompt text, caret position, and selected context.
 
 ### Structure
 1. Centered dialog over current surface.
 2. Query row.
 3. Tabs: `Slash Commands (/)` and `Project Context (@)`.
-4. Filtered list with icon, title/path, one-line description and shortcut hint.
+4. Filtered list with monochromatic icon, title/relative path, one-line description and shortcut hint.
 5. Highlighted selected row with visible focus.
 6. Footer hints for navigation/execution plus current project/branch.
 
-### V1 commands
+### V1 commands (all 5 P0 — no placeholder commands)
 
 | Command | Behaviour | Shortcut from reference |
 |---|---|---|
-| `/plan` | Switch to Plan; outline steps before editing. | Tab hint only if the exact interaction is confirmed. |
-| `/build` | Switch to Build; tools remain approval-controlled. | Ctrl+B |
-| `/model` | Switch provider or model. | Ctrl+M |
-| `/diff` | Inspect current/agent workspace changes. | Ctrl+D |
-| `/compact` | Summarise conversation while preserving original transcript. | Ctrl+L |
+| `/plan` | Switch immediately to read-only Plan mode; outline steps before editing. | Tab hint only if confirmed without colliding with focus traversal. |
+| `/build` | Switch immediately to Build mode; tools remain backend-scoped and approval-controlled. | `Ctrl+B` |
+| `/model` | Open provider/model selection without losing draft/session. | `Ctrl+M` |
+| `/diff` | Inspect current Git workspace and app-tracked patch diffs. | `Ctrl+D` |
+| `/compact` | Summarise older conversation context while preserving original transcript (discloses cloud call if provider is used). | `Ctrl+L` |
 
-`Ctrl+K` opens the palette. Use `Cmd` equivalent on macOS. Check shortcut conflicts before release.
+`Ctrl+K` opens the palette (use `Cmd` equivalent when macOS support is added later). Because WebView2/Chromium reserves default shortcuts such as `Ctrl+L`, `Ctrl+D`, and `Ctrl+K`, explicitly verify shortcut interception and text-editing/IME safety on Windows before Stage 5 exit (`CTX-006`).
 
 ### Keyboard behaviour
-- Up/Down changes selection.
-- Enter executes command or opens selected context item.
-- Tab completes/inserts only where clearly indicated.
-- Escape closes and restores focus.
+- `Up`/`Down` changes selection.
+- `Enter` executes command or inserts selected context reference.
+- `Tab` completes/inserts only where explicitly bound and never breaks dialog keyboard focus navigation.
+- `Escape` closes and restores focus to previous control.
 - Screen reader announces tab, result count, selected item and outcome.
 
-## 6. Required states beyond screenshots
+## 6. Required states beyond screenshots (`SPEC-007`)
 
-First launch/no project; project/no key; invalid key; provider offline/rate limit; empty session; streaming; tool running/completed/failed/cancelled; approval; stale patch; no Git; Git unavailable; detached HEAD; excluded/large/binary file; interrupted session; database migration failure; narrow window; high text scale; keyboard-only; reduced motion.
+Every screen and flow must explicitly design and handle:
+- **Empty / initial:** first launch with no project; empty session list; empty search results in `/` or `@`.
+- **Setup / auth:** project selected with no configured provider; invalid/revoked key; missing credential; offline/rate-limited/timed-out provider; unavailable model list; unsupported tool-calling model.
+- **Active / loading:** preparing prompt; streaming text; tool running; awaiting approval (patch apply, tracked patch revert, bounded command execution); applying/reverting patch; compacting session.
+- **Conflict / recovery:** stale patch (file changed concurrently); command timeout/cancellation; interrupted turn on restart; DB migration failure.
+- **Git / filesystem:** no Git repository; Git binary unavailable; detached HEAD; excluded/secret/large/binary/invalid-UTF-8 file.
+- **Layout / accessibility:** narrow window (`< 640px`), high DPI/text scale, keyboard-only navigation, reduced motion.
 
-## 7. Design tokens (provisional)
+## 7. Design tokens (`SPEC-008` — provisional semantic schema)
 
-Use semantic CSS variables. Sample exact colours/spacing from the uploaded screenshots during visual implementation; values below are roles, not final hex codes.
+> **Visual Reference Blocker (`R-017`):** The three original ARPCODE screenshots are not yet stored inside the repository (`docs/references/`). The centralized CSS token architecture below governs v1 light-mode styling based on One UI 9.5 principles; final hex/pixel calibration and screenshot diff verification (`SPEC-008`, `REL-003`) remain blocked until the screenshots are supplied. Do not claim pixel-perfect parity before that comparison.
 
-| Token | Role |
-|---|---|
-| `--app-bg` | Soft neutral canvas |
-| `--surface-primary` | White/high-contrast composer and focus surfaces |
-| `--surface-secondary` | Secondary panel and selected list row |
-| `--text-primary` | Main text |
-| `--text-secondary` | Metadata/helper text |
-| `--border-subtle` | Quiet surface boundaries |
-| `--accent` | ARPCODE action/selection accent |
-| `--success`, `--warning`, `--danger` | Status semantics |
-| `--radius-control`, `--radius-card`, `--radius-dialog` | Consistent geometry |
-| `--space-*` | 4px-based spacing scale, tuned against screenshots |
+Use centralized CSS variables in `styles/tokens.css` (zero scattered arbitrary colors across components):
 
-Typography: system UI font stack; monospace for code/path/commands. Avoid proprietary font embedding without licensing review. Use weight/contrast for hierarchy, and support OS text scaling.
+| Token Group | Required CSS Tokens | Purpose |
+|---|---|---|
+| Backgrounds & surfaces | `--app-bg`, `--surface-primary`, `--surface-secondary`, `--surface-elevated` | Soft neutral canvas and crisp white focus/card surfaces |
+| Text hierarchy | `--text-primary`, `--text-secondary`, `--text-muted`, `--text-inverse` | High-contrast body, metadata, and accent button text |
+| Borders & focus | `--border-subtle`, `--border-strong`, `--focus-ring` | Quiet 1px boundaries and high-visibility keyboard focus indicator |
+| Status & accents | `--accent`, `--accent-hover`, `--success`, `--warning`, `--danger` | ARPCODE action accent and dot+text status semantics |
+| Diff semantics | `--diff-add-bg`, `--diff-add-text`, `--diff-del-bg`, `--diff-del-text` | Accessible additions/removals in structured diff viewer |
+| Typography | `--font-sans`, `--font-mono`, `--text-xs`..`--text-xl`, `--font-weight-regular`..`--font-weight-semibold` | System UI stack + monospace for paths/code/commands |
+| Spacing & geometry | `--space-1`..`--space-12`, `--radius-control`, `--radius-card`, `--radius-dialog`, `--composer-max-width` | 4px spacing scale and consistent rounded geometry |
+| Elevation, motion & layers | `--shadow-subtle`, `--shadow-dialog`, `--duration-fast`, `--duration-base`, `--z-base`, `--z-overlay`, `--z-modal` | Minimal elevation, restrained transitions, predictable layering |
+| Breakpoints | `--bp-compact` (`640px`), `--bp-medium` (`800px`), `--bp-wide` (`1100px`) | Responsive desktop thresholds |
+
+Typography: system UI font stack; monospace for code/path/commands. Avoid proprietary font embedding without licensing review. Use weight/contrast for hierarchy, and support OS text scaling. Avoid heavy gradients, neon colors, decorative glassmorphism, marketing sections, or Samsung branding/logos.
 
 ## 8. Responsive desktop behaviour
 

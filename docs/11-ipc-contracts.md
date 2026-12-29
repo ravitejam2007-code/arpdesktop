@@ -8,35 +8,43 @@
 - Synchronise Rust/TypeScript contracts through code generation if stable; otherwise maintain shared serialisation fixtures and contract tests.
 - Never return raw keys, broad filesystem capability or arbitrary process handle to frontend.
 
-## 2. Proposed command catalogue
+## 2. Reconciled command catalogue (`29` commands)
+
+> **Stage 1 Reconciliation (2026-12-29):** Expanded from the original `23`-command baseline to `29` typed commands by adding `session_rename`, `session_delete`, `session_set_mode`, `session_set_model`, `session_compact`, and `patch_revert`, plus typed `approval_resolve` action-hash discrimination (`apply_patch`, `revert_patch`, `run_command`).
 
 | Command | Request | Response |
 |---|---|---|
-| `project_open` | Picker request/options | Project ID, display name/path label, Git summary. |
-| `project_get_active` | None | Active project summary or null. |
+| `project_open` | Picker request/options | Project ID, display name, canonical path label, Git summary. |
+| `project_get_active` | None | Active project summary + recent projects list or null. |
 | `project_close` | Project ID | Closed state. |
-| `project_get_git_status` | Project ID | Branch, status, changed-file counts, repo availability. |
-| `session_create` | Project, mode, provider, model, optional title | Session ID and snapshot. |
-| `session_list` | Optional project ID + pagination | Session summaries. |
-| `session_get` | Session ID | Snapshot or paged history. |
-| `session_send_message` | Session ID, text, context refs, mode/provider/model | Turn ID and accepted state. |
-| `session_cancel_turn` | Session and turn IDs | Cancellation accepted/current status. |
-| `provider_list` | None | Provider configured-state metadata. |
-| `provider_save_credential` | Provider ID + credential value | Saved status + secure-store reference, never key. |
-| `provider_delete_credential` | Provider ID | Removed status. |
-| `provider_test_connection` | Provider ID | Typed connection result. |
-| `provider_list_models` | Provider ID | Model IDs and capabilities. |
-| `context_search` | Project ID, query, filters | Bounded candidate list. |
-| `context_resolve` | Project ID, context refs | Validated reference metadata. |
-| `approval_resolve` | Approval ID, decision | Updated action state. |
-| `diff_get` | Session and/or patch ID | File-level diff metadata/content. |
-| `patch_apply` | Patch ID + approval reference | Applied/stale/failed result. |
-| `patch_reject` | Patch ID | Rejected state. |
+| `project_get_git_status` | Project ID | Branch/detached HEAD, staged/unstaged/untracked counts, repo availability. |
+| `session_create` | Project ID, mode, provider, model, optional title | Session ID and full snapshot. |
+| `session_list` | Optional project ID + pagination | Session summaries ordered by `updated_at`. |
+| `session_get` | Session ID | Full session snapshot (messages, latest `/compact` summary, turns, patches, approvals). |
+| `session_rename` | Session ID + validated title | Updated session summary. |
+| `session_delete` | Session ID | Deleted status (removes SQLite session records only; never user project files). |
+| `session_send_message` | Session ID, text, context refs, mode/provider/model | Turn ID and accepted state (persists user turn before provider call). |
+| `session_cancel_turn` | Session ID, Turn ID | Cancellation accepted/current status (cancels provider stream and child processes). |
+| `session_set_mode` | Session ID, `AgentMode` (`Plan` \| `Build`) | Updated mode persisted atomically; rejects mid-turn race conditions. |
+| `session_set_model` | Session ID, `ProviderId`, `model_id` | Updated active session provider/model validated against hybrid catalogue. |
+| `session_compact` | Session ID | Stored non-destructive summary record (`session_summaries`) + usage/cloud notice. |
+| `provider_list` | None | Provider configured-state metadata (never raw credentials). |
+| `provider_save_credential` | `ProviderId` + credential value (transient) | Saved/masked status + OS keychain reference, never raw key. |
+| `provider_delete_credential` | `ProviderId` | Removed status (clears OS credential and SQLite metadata ref). |
+| `provider_test_connection` | `ProviderId` | Typed connection validation result. |
+| `provider_list_models` | `ProviderId`, optional `refresh: bool` | Hybrid curated + cached/live model IDs, context windows, and capabilities. |
+| `context_search` | Project ID, query, filters | Bounded candidate files/dirs with exclusion reasons. |
+| `context_resolve` | Project ID, context refs | Validated reference metadata + version hashes. |
+| `approval_resolve` | `approval_id`, `action_hash`, decision (`Approve` \| `Reject`) | Updated approval + executed/rejected action state (`apply_patch`, `revert_patch`, or `run_command`). |
+| `diff_get` | Project ID, optional Session ID and/or Patch ID | File-level Git workspace diff and/or app-tracked patch diff metadata/content. |
+| `patch_apply` | `patch_id`, `approval_id`, `action_hash` | `Applied` / `Stale` / `Failed` result after preimage hash recheck. |
+| `patch_reject` | `patch_id` | `Rejected` state. |
+| `patch_revert` | `patch_id`, `approval_id`, `action_hash` | `Reverted` / `Stale` / `Failed` result after postimage hash recheck. |
 | `settings_get` | None | Non-secret settings. |
-| `settings_update` | Typed settings patch | Saved settings. |
-| `diagnostics_export` | Explicitly confirmed options | Archive path + contents summary. |
+| `settings_update` | Typed settings patch | Saved non-secret settings. |
+| `diagnostics_export` | Explicitly confirmed options | Redacted archive path + inspectable contents summary. |
 
-Finalise names and payload fields before implementation. Do not expose generic `fs_read_any_path` or `run_arbitrary_shell` APIs.
+Do not expose generic `fs_read_any_path` or `run_arbitrary_shell` APIs. `patch_apply`, `patch_revert`, and `run_command` execution require a valid persisted `approval_id` + matching `action_hash` in `Build` mode (`Plan` mode rejects them with `permission_denied`).
 
 ## 3. Event envelope
 
@@ -57,34 +65,39 @@ All events have a versioned envelope:
 
 Values are illustrative; use generated IDs and RFC 3339 timestamps.
 
-## 4. Event catalogue
+## 4. Reconciled event catalogue (`22` events)
 
 | Event | Purpose |
 |---|---|
-| `session.status_changed` | Ready/working/approval/error/interrupted/completed. |
-| `turn.started` | New agent turn begins. |
-| `assistant.delta` | Incremental assistant text. |
+| `session.status_changed` | Emits `SessionStatus` (`Ready`, `Working`, `NeedsApproval`, `Interrupted`, `Failed`) and active `AgentMode`. |
+| `session.compacted` | New non-destructive P0 `/compact` summary stored (`summary_id`, `covered_until_sequence`, summary text). |
+| `turn.started` | New agent turn begins (`turn_id`, `mode`, `provider_id`, `model_id`). |
+| `assistant.delta` | Incremental assistant text chunk. |
 | `assistant.completed` | Complete assistant message/final marker. |
-| `tool.started` | Tool accepted and starts. |
-| `tool.progress` | Progress phase/byte count. |
-| `tool.completed` | Tool success and bounded result. |
-| `tool.failed` | Tool failure with safe typed error. |
-| `approval.required` | User decision needed. |
-| `patch.proposed` | Patch ready for review. |
-| `patch.applied` | Patch applied. |
-| `patch.rejected` | Patch rejected. |
-| `patch.stale` | Target changed since proposal. |
-| `usage.updated` | Provider-reported or estimated usage. |
-| `turn.completed` | Turn ended normally. |
-| `turn.interrupted` | User/app cancellation. |
-| `turn.failed` | Terminal failure. |
+| `tool.requested` | Tool call parsed and schema-validated from assistant response. |
+| `tool.started` | Authorized tool begins executing. |
+| `tool.progress` | Execution progress phase, bounded stdout/stderr stream chunk, or byte count. |
+| `tool.completed` | Tool success, duration, exit code (if command), and bounded result. |
+| `tool.failed` | Tool failure or denial with safe typed error. |
+| `approval.required` | Discriminated approval prompt (`approval_id`, `action_hash`, kind: `ApplyPatch` \| `RevertPatch` \| `RunCommand`, plus file diff summary or exact `executable`, `args`, `cwd`, `timeout_ms`). |
+| `approval.resolved` | Approval decision recorded (`approval_id`, `decision`, `action_hash`). |
+| `patch.proposed` | Structured patch ready for review (`patch_id`, `patch_hash`, file list, additions/deletions). |
+| `patch.applied` | Patch applied cleanly after preimage check. |
+| `patch.rejected` | Patch rejected by user. |
+| `patch.reverted` | App-tracked applied patch safely reverted after postimage check. |
+| `patch.stale` | Target file(s) changed concurrently since proposal or apply; blocked overwrite. |
+| `usage.updated` | Provider-reported or clearly flagged locally estimated token usage. |
+| `turn.completed` | Turn ended normally with final summary. |
+| `turn.cancelled` | Explicit user cancellation (`session_cancel_turn`). |
+| `turn.interrupted` | App shutdown/restart recovery interruption preserving partial state. |
+| `turn.failed` | Terminal turn failure with typed error envelope. |
 
 ## 5. Ordering and recovery
 
 - `sequence` is monotonic per turn; `event_id` is unique/idempotent.
-- Frontend ignores duplicates.
+- Frontend reducer ignores duplicate `event_id`s, rejects cross-session events, and ignores events targeting already terminal turns.
 - Sequence gap triggers snapshot refresh via `session_get`.
-- Persist durable events/state before emitting success where feasible.
+- Persist durable events/state before emitting completion success.
 - If persistence fails, do not report completed success.
 - In-memory event delivery is not the only record of tool outcomes.
 
@@ -100,20 +113,21 @@ Values are illustrative; use generated IDs and RFC 3339 timestamps.
 }
 ```
 
-Do not expose secrets, provider headers, full environment variables or unsafe internal paths.
+Standardized error `code` categories: `invalid_input`, `not_found`, `permission_denied`, `missing_credential`, `provider_auth`, `provider_rate_limit`, `provider_unavailable`, `malformed_provider_response`, `context_limit_exceeded`, `tool_failure`, `timeout`, `cancelled`, `patch_conflict`, `stale_patch`, `stale_approval`, `git_error`, `storage_error`, `internal_error`. Never expose raw secrets, auth headers, full environment variables, or unsafe internal paths.
 
-## 7. Domain types
+## 7. Domain types (unified across Rust, SQLite & TypeScript)
 
 ```text
-AgentMode = Plan | Build
+AgentMode     = Plan | Build
 SessionStatus = Ready | Working | NeedsApproval | Interrupted | Failed
-TurnStatus = Created | Validating | Streaming | WaitingApproval | Completed | Cancelled | Interrupted | Failed
-ToolStatus = Requested | AwaitingApproval | Running | Succeeded | Failed | Cancelled | Denied
-PatchStatus = Proposed | AwaitingApproval | Approved | Rejected | Applied | Stale | Failed
-ProviderId = Anthropic | OpenRouter | OpenAI | Google | Custom (future, gated)
+TurnStatus    = Created | Validating | Streaming | ToolPending | ToolRunning | WaitingApproval | Completed | Cancelled | Interrupted | Failed
+ToolStatus    = Requested | SchemaValidated | Denied | AwaitingApproval | Approved | Running | Succeeded | Failed | Cancelled
+PatchStatus   = Proposed | AwaitingApproval | Approved | Rejected | Applied | Reverted | Stale | Failed
+ProviderId    = Fake | Anthropic | OpenRouter | OpenAI | Google
+ApprovalKind  = ApplyPatch | RevertPatch | RunCommand
 ```
 
-Use exhaustive enums; reject unknown critical state values. Add forward compatibility only where safe.
+`ProviderId::Fake` is enabled only for development/test suites and clearly labeled; never treat mock provider data as production AI behavior. Use exhaustive enums; reject unknown critical state values. See [01-product-requirements.md](01-product-requirements.md) § 4 for the exact mapping from backend enums to the 9 user-facing UI states.
 
 ## 8. Contract tests
 

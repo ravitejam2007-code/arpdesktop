@@ -2,7 +2,7 @@
 
 ## 1. Stack and boundaries
 
-Proposed stack: React + TypeScript + Vite inside Tauri 2. Use a compact component system, semantic CSS variables and a simple reducer first. Add a state library only if complexity warrants it.
+Approved stack (`ADR-001`): React + TypeScript (**strict mode**) + Vite (`npm`) inside Tauri 2. Use a compact component system, centralized light-mode CSS design tokens (`styles/tokens.css`), and typed reducer/state management first. Add a state library only if complexity warrants it.
 
 Frontend is presentation/interaction only. It cannot access provider secrets, unrestricted file APIs, process execution or arbitrary network requests.
 
@@ -13,20 +13,22 @@ apps/desktop/src/
 ├─ app/                     # App.tsx, routes, providers
 ├─ features/
 │  ├─ home/                 # HomeScreen, ProjectPicker, ProjectMetadata
-│  ├─ session/              # SessionScreen, Header, Messages, ToolCard, PatchCard
+│  ├─ conversation/         # ConversationScreen, Header, Messages, ToolCard, CommandOutput, ReturnToLatest
 │  ├─ composer/             # PromptComposer, Toolbar, ContextChips, ModeSelector
 │  ├─ command-palette/      # CommandPalette, SlashCommands, ProjectContext
 │  ├─ providers/            # ProviderSelector, ModelSelector, ProviderSettings
-│  ├─ diff/                 # DiffViewer, PatchReview
-│  └─ settings/
+│  ├─ workspace/            # WorkspaceContextList, GitStatusBadge
+│  └─ patches/              # DiffViewer, PatchCard, PatchReview, RevertControl
 ├─ components/ui/           # Buttons, cards, dialogs, pills, status
-├─ services/tauri/          # Typed commands, events, contracts
+├─ hooks/                   # Event subscription hooks, auto-scroll, keyboard shortcuts
+├─ ipc/                     # Typed commands, events, runtime payload validators
 ├─ state/                   # App state, session reducer, selectors
 ├─ styles/                  # tokens.css, global.css, motion.css
-└─ test/
+├─ types/                   # Synchronized domain/IPC TypeScript types
+└─ utils/
 ```
 
-Target structure only. Do not create unnecessary files before there is implementation demand.
+Create modules only when their responsibilities are implemented; avoid empty scaffolding layers.
 
 ## 3. Frontend milestones
 
@@ -49,15 +51,16 @@ Target structure only. Do not create unnecessary files before there is implement
 
 **Acceptance:** user can select project/mode/provider/model and submit; UI state matches backend.
 
-### FE-2 — Session screen
-- Build compact header with task title, status, usage and Ctrl+K hint.
-- Render user/assistant messages.
-- Safely render Markdown/code; do not execute HTML from model output.
-- Render queued/running/completed/failed/cancelled tool cards.
-- Render patch cards and diff affordance.
+### FE-2 — Conversation screen
+- Build compact header with task title, status, usage, `/compact` indicator and `Ctrl+K` hint.
+- Render user/assistant messages with safe Markdown and syntax-highlighted code blocks (no HTML execution; no fake/private chain-of-thought).
+- Render bounded/virtualized message history where conversation length warrants it.
+- Implement auto-scroll while following latest output, pausing on upward user scroll and showing a `Return to latest` control.
+- Render `Requested`/`Running`/`Succeeded`/`Failed`/`Cancelled`/`Denied` tool cards and bounded command output cards.
+- Render patch cards, structured diff viewer, approval/rejection controls and tracked revert affordance.
 - Add persistent bottom composer, context chips and Stop action.
 
-**Acceptance:** fake provider stream with interleaved tool events renders in correct order without freezing UI.
+**Acceptance:** fake provider stream with interleaved tool/command/patch events renders in correct order without freezing UI or losing scroll control.
 
 ### FE-3 — Composer and keyboard
 - Enter sends; Shift+Enter adds newline.
@@ -92,10 +95,14 @@ Target structure only. Do not create unnecessary files before there is implement
 - **Session:** messages, event sequence, status, active turn, approvals, tool activity, usage.
 - **Provider:** configured status and available models; no raw credential.
 
-Suggested session reducer actions:
-`turn_started`, `message_delta`, `tool_started`, `tool_progress`, `tool_completed`, `patch_proposed`, `approval_required`, `patch_applied`, `patch_rejected`, `usage_updated`, `turn_completed`, `turn_interrupted`, `turn_failed`, `session_snapshot_loaded`.
+Reconciled session reducer event types matching [11-ipc-contracts.md](11-ipc-contracts.md) § 4 (`22` backend events + local snapshot/hydration actions):
+- Lifecycle & status: `session.status_changed`, `session.compacted`, `turn.started`, `turn.completed`, `turn.cancelled`, `turn.interrupted`, `turn.failed`
+- Assistant output: `assistant.delta`, `assistant.completed`, `usage.updated`
+- Tools & approvals: `tool.requested`, `tool.started`, `tool.progress`, `tool.completed`, `tool.failed`, `approval.required`, `approval.resolved`
+- Patches: `patch.proposed`, `patch.applied`, `patch.rejected`, `patch.reverted`, `patch.stale`
+- Snapshot hydration: `session_snapshot_loaded`
 
-Event sequence is authoritative. On a gap or inconsistent ordering, refresh snapshot from Rust.
+Event envelope identity (`event_id`, `session_id`, `turn_id`, `sequence`) is authoritative. The reducer must ignore duplicate `event_id`s, reject events for inactive/other sessions or terminal turns, and trigger `session_get` snapshot reconciliation on any sequence gap.
 
 ## 5. Tauri service adapter
 
@@ -107,11 +114,11 @@ Event sequence is authoritative. On a gap or inconsistent ordering, refresh snap
 
 ## 6. Performance and rendering
 
-- Avoid virtualisation until message volume warrants it.
+- Use virtualized or bounded rendering when conversation history volume warrants it.
 - Profile before memoising complex diff/Markdown rendering.
-- Batch/throttle stream UI updates without dropping text or changing order.
-- Bound large code/diff output with explicit truncation and expansion.
-- Never render arbitrary provider HTML; use safe Markdown configuration and sanitisation.
+- Batch/throttle stream UI updates without dropping text, flickering or changing order.
+- Bound large code/command/diff output with explicit truncation and expansion.
+- Never render arbitrary provider HTML; configure safe Markdown sanitization and safe external-link handling.
 
 ## 7. Frontend testing
 

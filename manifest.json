@@ -1,7 +1,8 @@
 {
   "project": "ARPCODE Desktop",
   "prepared": "2026-12-25",
-  "status": "Proposed baseline; validate against current repository before implementation",
+  "updated": "2026-12-29",
+  "status": "Stage 0 (Gate A) committed locally; Stage 1 (Gate B) specifications, ADRs, and traceability matrix reconciled",
   "documents": [
     "README.md",
     "docs/00-project-charter.md",
@@ -22,7 +23,17 @@
     "docs/15-risk-register.md",
     "docs/16-architecture-decisions.md",
     "docs/17-technical-references.md",
-    "docs/adr/ADR-template.md"
+    "docs/adr/ADR-template.md",
+    "docs/adr/ADR-001-desktop-shell-and-stack.md",
+    "docs/adr/ADR-002-local-first-byok-architecture.md",
+    "docs/adr/ADR-003-provider-abstraction-and-order.md",
+    "docs/adr/ADR-004-os-credential-storage.md",
+    "docs/adr/ADR-005-plan-build-permission-enforcement.md",
+    "docs/adr/ADR-006-patch-and-command-approval-policy.md",
+    "docs/adr/ADR-007-sqlite-local-persistence.md",
+    "docs/adr/ADR-008-typed-tauri-ipc-and-streaming-events.md",
+    "docs/audits/PHASE_0_REPOSITORY_AUDIT.md",
+    "docs/audits/REQUIREMENT_TRACEABILITY_MATRIX.md"
   ],
   "technical_references": [
     "https://v2.tauri.app/concept/architecture/",

@@ -6,21 +6,23 @@ A workspace is a user-selected canonical local directory. Default operations are
 
 Record project ID, selected display path, canonical root, Git root if present and timestamps. Revalidate the root for each operation. Handle removable drives, renamed folders, symlinks and permission changes explicitly.
 
-## 2. Initial tool registry
+## 2. Initial tool registry (`9` tools)
+
+Every tool registered in Rust must define: unique `id`, `description`, typed `input_schema`, typed `output_schema`, `allowed_modes`, required permissions, `approval_policy`, `timeout_ms`, `output_limit_bytes`, and typed error behavior. Internal privileged operations (like `apply_patch`) must never execute directly from model text without passing schema validation, policy, and user approval.
 
 | Tool | Mode | Default approval | Purpose |
 |---|---|---|---|
-| `list_files` | Plan + Build | Automatic within scope | Enumerate eligible project files. |
-| `read_file` | Plan + Build | Automatic within scope | Read bounded text files. |
-| `search_workspace` | Plan + Build | Automatic within scope | Search eligible text files. |
-| `get_git_status` | Both | Read-only | Branch and working-tree status. |
-| `get_git_diff` | Both | Read-only | Bounded current diff. |
-| `propose_patch` | Build | Proposal only | Create reviewable patch artifact. |
-| `apply_patch` | Build | Ask | Apply approved, validated patch. |
-| `run_command` | Build | Ask | Run exact executable/args under limits. |
-| `revert_patch` | Build | Ask | Revert only app-tracked patch if state still matches expected post-apply version. |
+| `list_files` | Plan + Build | Automatic within scope | Enumerate eligible project files under ignore/secret exclusions. |
+| `read_file` | Plan + Build | Automatic within scope | Read bounded text files (detect/reject binary or invalid UTF-8). |
+| `search_workspace` | Plan + Build | Automatic within scope | Search eligible text files with bounded match/byte limits. |
+| `git_status` | Plan + Build | Read-only | Repository detection, branch/detached HEAD, staged/unstaged/untracked state. |
+| `git_diff` | Plan + Build | Read-only | Bounded staged/unstaged workspace diff inspection. |
+| `propose_patch` | Build | Proposal only (no write) | Validate target paths, capture preimage hashes, create reviewable patch artifact. |
+| `apply_patch` | Build | Explicit approval (hash-bound) | Apply approved, non-stale patch to workspace files. |
+| `revert_patch` | Build | Explicit approval (hash-bound) | Safely revert app-tracked `Applied` patch only if post-apply hashes still match. |
+| `run_command` | Build | Explicit approval (hash-bound) | Run exact `executable` + structured `args` inside workspace under timeout/output caps. |
 
-Exclude `delete_directory`, `git_reset`, `git_clean`, `git_push`, `git_commit`, arbitrary network, registry editing and global config changes from MVP.
+Exclude `delete_directory`, `git_reset`, `git_clean`, `git_stash`, `git_commit`, `git_push`, destructive checkout, arbitrary network, registry editing and global config changes from MVP.
 
 ## 3. File access controls
 
@@ -33,7 +35,7 @@ Exclude `delete_directory`, `git_reset`, `git_clean`, `git_push`, `git_commit`, 
 - Exclude likely secret files (`.env`, private keys, credentials/cloud config) by default.
 - Enforce maximum file size, total context bytes, file count, search result count and tool output.
 - Detect binary/invalid UTF-8 content and explain why it was skipped.
-- Prevent symlink race between validation and open using safe platform APIs where possible.
+- Acknowledge TOCTOU limitations: canonicalization alone does not eliminate all filesystem race/containment risks; mitigate symlink/junction races between validation and file open using safe platform file-handle checks where possible.
 
 ## 4. `@` context picker
 
@@ -60,26 +62,26 @@ Resolve references and read content in Rust immediately before request construct
 9. Apply per file atomically where possible; accurately report partial failure.
 10. Record before/after hashes, files, time, approval and result.
 
-Prefer explicit contextual patch formats. Do not use broad unvalidated string replacement. Never write binary files or paths outside scope.
+Prefer explicit contextual/structured patch formats; support new files, approved modifications, and file deletions only with explicit review and authorization. Do not use broad unvalidated string replacement or destructive Git commands to revert patches. Never write binary files or paths outside scope.
 
 ## 6. Git behaviour (read-only in MVP)
 
 - Detect worktree, current branch/detached HEAD, staged/unstaged/untracked state.
-- Read bounded diff summary/content.
+- Read bounded diff summary/content (`git_status`, `git_diff`), refreshing automatically after patch application or reversion.
 - Distinguish agent-managed patch changes from changes already present before the session.
 - If Git is missing, show `Git unavailable`; if folder is not a repo, show `Not a Git repository`.
-- Never stage, commit, reset, clean, rebase or push automatically.
+- Never automatically run `git reset --hard`, `git clean`, `git stash`, `git commit`, `git push`, force pushes, or destructive checkouts.
 
 ## 7. Process runner
 
-- Use executable + structured argument list; no model text interpolated into a shell.
-- Resolve/validate executable policy.
-- Require user approval showing command, args, working directory and likely effects.
-- Use minimal environment and never pass provider keys.
-- Enforce timeout, cancellation, process-tree termination and stdout/stderr caps.
+- Use explicit `executable` + structured `args` list; no model text interpolated into an implicit shell.
+- Validate working directory is strictly inside the approved workspace root.
+- Require explicit user approval showing exact `executable`, `args`, `cwd`, timeout, and likely effects (bound to `action_hash`).
+- Use minimal filtered environment and never pass provider keys.
+- Enforce timeout, cancellation, Windows/OS child-process-tree termination, and bounded streaming stdout/stderr caps.
 - Record exit code, duration and output truncation.
-- Redact secrets in logs and consider redaction before UI display.
-- Treat project scripts as untrusted code even when invoking familiar package/build tools.
+- Redact secrets in logs and before UI display where detected.
+- Treat project scripts as untrusted code; explicitly acknowledge that approved processes run with normal OS user permissions and do **not** represent a complete OS-level security sandbox.
 
 ## 8. Security tests
 

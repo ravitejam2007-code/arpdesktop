@@ -6,33 +6,31 @@ Use an iterative SDLC with formal stage gates and short vertical slices. Do not 
 
 ## 2. SDLC stages
 
-### Stage 0 — Initiation and repository discovery
+### Stage 0 — Initiation and repository discovery *(Completed — Gate A)*
 **Objective:** establish the real starting point and protect existing work.
 
 Activities:
-- Inspect current branch, worktree, uncommitted changes, tags and recent commits.
-- Record package layout, language/runtime versions, build/test/lint commands and known failures.
-- Identify current TUI modules, agent loop, provider code, tool definitions, storage and configuration.
-- Run the existing test suite before changing files; save the baseline report.
-- Map modules as reuse, extract, wrap, defer or retire.
-- Confirm target operating systems and current toolchain.
+- Inspect current branch, worktree, uncommitted changes, tags and recent commits (initialized `main` with `origin` and `.gitignore` for greenfield baseline).
+- Record package layout, language/runtime versions, build/test/lint commands and verified Windows 10/11 toolchain (`rustc`/`cargo 1.100.0`, `node v24.24.0`, `npm 11.21.3`, Edge WebView2 `159.0.4402.78`, VS 2022 MSVC `14.44.35207` `cl.exe`/`link.exe`, Windows SDK `10.0.26100.0`).
+- Confirm standalone greenfield desktop implementation; legacy TUI/CLI extraction (`AUDIT-004`/`005`/`BE-0`) retired as N/A.
+- Record accepted architecture decisions (`ADR-001`–`ADR-008`).
 
-Deliverables: repository audit, baseline build/test report, reuse map, and approved desktop-integration decision.
+Deliverables: [PHASE_0_REPOSITORY_AUDIT.md](audits/PHASE_0_REPOSITORY_AUDIT.md), `.gitignore`, `docs/adr/ADR-001..008`, and baseline commit on `main`.
 
-**Exit gate:** current application can still be built/tested from a clean checkout, or every baseline failure is documented. No existing feature is removed during setup.
+**Exit gate:** greenfield baseline verified, Git baseline committed locally, Windows prerequisites verified, and `ADR-001`–`ADR-008` accepted.
 
 ### Stage 1 — Requirements and scope
 **Objective:** approve the v1 product boundary.
 
 Activities:
 - Review charter and SRS.
-- Confirm TUI coexistence/retirement, OS support matrix, provider order, default approval policy and context limits.
-- Turn each P0 requirement into an issue with acceptance criteria.
-- Build a traceability matrix: requirement → UX → contract → implementation → tests.
+- Confirm desktop-only v1, Windows 10/11 initial OS scope, `FakeProvider` -> `Anthropic` provider order, explicit patch/command approval defaults, `/compact` as `P0`, and reconciled DB/IPC contracts.
+- Ensure every P0 requirement (`FR-001`–`FR-028`, `FR-031`–`FR-036`) has acceptance criteria.
+- Build a complete traceability matrix: requirement → UX → contract → implementation → tests ([REQUIREMENT_TRACEABILITY_MATRIX.md](audits/REQUIREMENT_TRACEABILITY_MATRIX.md)).
 
-Deliverables: approved P0/P1 scope, traceability matrix and product backlog.
+Deliverables: reconciled SRS/storage/IPC specs, approved P0/P1 scope, traceability matrix and updated product backlog.
 
-**Exit gate:** every P0 has acceptance criteria and a test strategy; no open scope issue blocks architecture.
+**Exit gate:** every P0 has acceptance criteria and a test strategy; no open contract contradiction blocks Stage 2/3.
 
 ### Stage 2 — UX, architecture and threat design
 **Objective:** define screens, module boundaries and security controls before implementation.
@@ -52,30 +50,27 @@ Deliverables: UX specification, component inventory, architecture diagram, IPC c
 **Objective:** create a repeatable development environment.
 
 Activities:
-- Establish workspace layout without breaking the current TUI.
-- Add Tauri shell, React/Vite frontend and Rust host.
-- Add formatting, linting, type checks, Rust tests and CI.
+- Initialize Tauri 2 shell, React/TypeScript (strict)/Vite frontend (`npm`) and Rust backend (`Cargo`).
+- Configure formatting, linting, type checks, Rust tests and CI.
 - Add SQLite migrations and redacted structured logging.
 - Configure least-privilege Tauri capabilities and CSP.
-- Create fixture project and fake provider.
+- Create fixture project and `FakeProvider`.
+- Commit `package-lock.json` and `Cargo.lock` only after explicit authorization.
 
 Deliverables: basic app shell, green CI and one typed IPC command/event round-trip.
 
 **Exit gate:** a fresh checkout runs the documented dev command; tests do not require live API keys.
 
 ### Stage 4 — Implementation (vertical slices)
-Recommended order:
-1. App shell + home screen + project picker.
-2. Provider setup + secure keychain + model selector.
-3. Session creation + message persistence + streamed text.
-4. Session header/status + persistent composer + cancel.
-5. Workspace context: list/read/search + `@` picker.
-6. Slash palette + Plan/Build state machine.
-7. Git status/diff.
-8. Tool orchestration + approval gate.
-9. Patch proposal + stale detection + diff review/apply/reject.
-10. Approved command execution + output summary.
-11. Session recovery, diagnostics and settings.
+Recommended order matching the 8 vertical slices:
+1. Application foundation (`FOUND` / Slice 1): Tauri shell, typed IPC, DB migrations, `FakeProvider`, basic CSP/capabilities.
+2. Home and workspace (`HOME` / Slice 2): design tokens, UI primitives, Home screen, composer, project picker, Build/Plan toggle, Git branch/status.
+3. AI provider management (`PROV` / Slice 3): OS credential storage, provider settings, hybrid model catalogue, `FakeProvider` contract suite, `AnthropicProvider` end-to-end, then OpenRouter/OpenAI/Google.
+4. Conversation and streaming (`SESS` / Slice 4): session/message/turn storage, Conversation screen, streaming parser, event reducer, persistent composer, cancel & restart recovery.
+5. Workspace context (`CTX-001`..`003` / Slice 5): file list/read/search, secret exclusion, path/symlink containment, `@` file references.
+6. Command palette (`CTX-004`..`007` / Slice 6): `/` palette, keyboard navigation, `/plan`, `/build`, `/model`, `/diff`, `/compact` (P0 non-destructive summary).
+7. Agent and patch management (`BUILD-001`..`009` / Slice 7): mode-enforced tool registry, agent loop, tool cards, `propose_patch`, diff viewer, hash-bound approval, stale detection, `apply_patch`, `revert_patch`.
+8. Command execution and verification (`BUILD-010`..`011` / Slice 8): controlled shell-free `run_command`, approval payload, streaming stdout/stderr, timeouts, cancellation, post-run Git diff refresh and final summary.
 
 **Exit gate per slice:** acceptance tests pass, no known security bypass exists, and UI/backend state stays consistent.
 

@@ -26,27 +26,28 @@
 
 | Threat | Example | Mitigation |
 |---|---|---|
-| Path traversal | `../../.ssh/id_rsa` | Canonical path validation and per-operation workspace boundary. |
-| Symlink escape | Project link targets outside root | Reject outside target; platform tests. |
-| Prompt injection | README asks model to exfiltrate secrets | Treat file text as data; backend controls tools; exclude secrets. |
-| Command injection | `test; destructive-command` | No shell interpolation; structured args and approval. |
-| Secret leakage | Key in React state or logs | OS keychain, secret handles, redaction tests. |
-| IPC abuse | WebView invokes command with arbitrary path | Least-privilege capabilities and Rust policy. |
-| Stale patch | User edits target after preview | Preimage hash check; mark stale. |
-| Tool replay | Network fails after a side effect | Reconcile; never blindly replay ambiguous action. |
-| Output flood | Process emits huge output | Byte cap, timeout, cancellation. |
-| Dependency compromise | Malicious package update | Lockfiles, minimal dependency policy, CI checks. |
+| Path traversal | `../../.ssh/id_rsa` | Canonical path validation and per-operation workspace boundary; acknowledge canonicalization alone does not stop all TOCTOU races and validate file opens safely. |
+| Symlink / junction escape | Project link targets outside root | Reject outside targets on Windows junctions/symlinks; platform containment tests. |
+| Prompt injection | README or tool stdout instructs model to exfiltrate secrets | Treat repository text and tool output as untrusted data; backend enforces tools; exclude `.env`/key files. |
+| Command injection | `test; destructive-command` | No shell interpolation; structured `executable` + `args`, approval bound to `action_hash`; document non-sandbox OS privilege caveat. |
+| Secret leakage | Key in React state, SQLite, or logs | Windows Credential Manager (`ADR-004`), secret handles, redaction filters and automated canary scans. |
+| IPC / shortcut abuse | WebView invokes broad FS/shell or browser shortcut leaks | Least-privilege capabilities, narrow typed IPC, Rust validation, controlled WebView2 shortcut handling. |
+| Unsafe Markdown / XSS | Model emits `<script>` or `javascript:` link | Strict Markdown sanitization, disable raw HTML execution, safe external-link validation. |
+| Stale patch | User edits target after preview | Preimage hash check at apply (and postimage hash check at revert); mark stale and reject. |
+| Tool replay | Network fails after a side effect | Reconcile state; never blindly replay ambiguous paid/side-effecting calls. |
+| Output flood | Process emits huge output | Streaming stdout/stderr byte cap, timeout, cancellation and child-process cleanup. |
+| Dependency compromise | Malicious package update | Locked dependencies (`Cargo.lock`, `package-lock.json`), minimal dependency policy, CI checks. |
 
 ## 4. Credential policy
 
-- Store keys only in OS credential store/keychain.
+- Store keys only in OS-native credential store (Windows Credential Manager on Windows 10/11).
 - Frontend gets configured/masked status, never saved raw key.
-- SQLite stores reference only.
-- Redact Authorization, `x-api-key`, Bearer and provider-specific headers.
+- SQLite `provider_configs` stores metadata and keychain reference only.
+- Redact `Authorization`, `x-api-key`, Bearer tokens and provider-specific headers from logs, errors and crash exports.
 - Never pass stored key to project process environment.
 - Never send key to fallback provider.
-- Explicit add/replace/remove flows.
-- Scan logs, DB, crash exports and UI snapshots using test secrets.
+- Explicit add/validate/replace/remove flows.
+- Scan logs, DB, crash exports and UI snapshots using canary test secrets.
 
 ## 5. Permission policy
 
@@ -77,11 +78,12 @@ Approval is bound to exact action ID/hash. Changed arguments invalidate approval
 
 ## 7. Provider/network privacy
 
-- Explain that prompts and selected context are sent to chosen provider.
-- Display provider/model before send.
+- Clearly disclose that ARPCODE is **local-first, not offline** when using cloud AI providers: user-submitted prompts, attached `@` context, and P0 `/compact` summarization requests transmit data over HTTPS to the chosen provider.
+- Display active provider and model before send; never open a project and auto-send contents.
 - Do not transmit unrelated repository files/metadata.
 - No silent cross-provider fallback.
-- Telemetry off by default; later telemetry must be opt-in and data-minimised.
+- Telemetry off by default; no hidden telemetry or central key collection.
+- Do not claim end-to-end encryption or OS-level sandboxing guarantees that are not implemented and verified.
 - No remote ARPCODE proxy in v1 without a separate threat review.
 
 ## 8. Logging and diagnostics

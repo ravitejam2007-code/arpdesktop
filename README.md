@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026  
-**Status:** Proposed baseline; validate against the current repository before implementation.
+**Prepared:** 25 December 2026 (Stage 0/1 Reconciled: 29 December 2026)  
+**Status:** Stage 0 (Gate A) committed locally; Stage 1 (Gate B) specifications & ADRs reconciled — awaiting Gate B approval before Stage 2/3 scaffolding.
 
 ## Purpose
 
@@ -30,9 +30,9 @@ The screenshots are the concrete visual source of truth. The One UI influence sh
 | Secrets | OS credential store/keychain | Provider API keys; never persist raw keys in SQLite or frontend storage. |
 | AI networking | Rust HTTP client + streaming parsers | Anthropic, OpenRouter, OpenAI and Google adapters. |
 
-**Backend clarification:** v1 does not need a separately deployed web service. React runs in the desktop WebView and calls Rust application services through Tauri IPC. Rust communicates directly with the provider selected by the user. Consider a remote service later only if sync, accounts or collaboration becomes a real requirement.
+**Backend clarification:** v1 does not need a separately deployed web service or localhost HTTP server. React runs in the desktop WebView and calls Rust application services through typed Tauri IPC. Rust communicates directly over HTTPS with the provider selected by the user.
 
-The current ARPCODE Rust/TUI code must be audited before restructuring. Reuse stable domain logic, keep the existing app buildable during extraction and avoid a destructive rewrite. Paths below are proposed targets, not a statement about the current repository.
+Phase 0 confirmed a **standalone greenfield build** targeting Windows 10/11 first (macOS and Linux future), without importing any legacy ARPCODE TUI or CLI implementation. Paths below are target structures created incrementally only as responsibilities are implemented.
 
 ## Recommended reading order
 
@@ -54,6 +54,8 @@ The current ARPCODE Rust/TUI code must be audited before restructuring. Reuse st
 16. [Risk register](docs/15-risk-register.md)
 17. [Architecture decisions](docs/16-architecture-decisions.md)
 18. [Technical references](docs/17-technical-references.md)
+19. [Phase 0 repository audit](docs/audits/PHASE_0_REPOSITORY_AUDIT.md)
+20. [Requirement traceability matrix](docs/audits/REQUIREMENT_TRACEABILITY_MATRIX.md)
 
 ## Proposed target repository structure
 
@@ -94,7 +96,7 @@ Do not create this structure blindly. Phase 0 must inspect the actual repository
 - Treat provider output, repository content and tool output as untrusted input.
 - Never commit, push, delete or overwrite user work automatically.
 - Never log API keys, authorization headers, raw environment variables or prompt content by default.
-- Keep the current TUI operational until the desktop path is stable, unless a deliberate product decision retires it.
+- Keep desktop v1 focused; do not import legacy TUI/CLI packages automatically.
 
 ## First-release outcome
 

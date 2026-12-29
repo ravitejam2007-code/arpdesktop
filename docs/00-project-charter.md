@@ -12,7 +12,7 @@ ARPCODE Desktop is a local-first AI coding workspace. It lets a developer work w
 4. Keep project access scoped and enforce permissions in Rust.
 5. Follow the supplied screens: calm, focused, minimal desktop experience.
 6. Keep AI provider choice flexible through BYOK.
-7. Preserve current ARPCODE work by auditing and reusing stable Rust logic rather than rewriting blindly.
+7. Build cleanly on the approved greenfield Tauri 2 + Rust + React desktop architecture while preserving the specification baseline and keeping domain logic decoupled from UI.
 
 ## First-release non-goals
 
@@ -73,12 +73,15 @@ ARPCODE Desktop is a local-first AI coding workspace. It lets a developer work w
 
 ## Assumptions requiring validation
 
-- Screenshots are the visual authority for v1.
-- The screenshots show Windows-style paths and a Rust/TUI reference, but do not prove the full repository layout or final OS support matrix.
-- Windows receives the first complete build/release smoke pass; macOS/Linux support is claimed only after verification.
-- Tauri 2 + React/TypeScript + Rust is the proposed stack, subject to Phase 0 audit.
-- Product is local-first and BYOK. Prompts and selected context are sent to the provider the user selects.
-- `Claude 3.7 Sonnet` in the screenshot is an illustrative label, not a promise of current availability. Model IDs and capabilities must come from a controlled catalogue or provider discovery.
+- Screenshots are the visual authority for v1. *(Stage 1 note: the three screenshot files are not currently stored in the repository; `docs/02-ux-ui-specification.md` governs initial light-mode tokens, and final visual parity verification remains blocked on `R-017` until screenshots are supplied.)*
+- **Stage 0/1 Resolved Scope Decisions (2026-12-29):**
+  - Standalone greenfield Tauri 2 + React + TypeScript (strict) + Vite + Rust desktop application (`ADR-001`); no legacy ARPCODE TUI or CLI is imported or maintained.
+  - Windows 10/11 is the initial target operating system; macOS and Linux support are future platforms claimed only after verification.
+  - Product is local-first and BYOK; prompts and selected context are transmitted directly over HTTPS from Rust to the user-selected provider.
+  - Every patch application, tracked patch reversion, and workspace command execution requires explicit user approval in v1 (`ADR-006`).
+  - `/compact` is a **P0** v1 requirement (`ADR-007`).
+  - `FakeProvider` is implemented first for deterministic testing, followed by `AnthropicProvider` as the first real provider, then OpenRouter, OpenAI, and Google Gemini (`ADR-003`).
+- `Claude 3.7 Sonnet` in the screenshot is an illustrative label, not a promise of current availability. Model IDs and capabilities must come from a hybrid curated + live discovery catalogue (`ADR-003`).
 
 ## Roles (even for a solo developer)
 

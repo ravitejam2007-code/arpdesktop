@@ -2,22 +2,25 @@
 
 ## 1. Provider scope
 
-The supplied command palette names Anthropic, OpenRouter, OpenAI and Google. Treat these as the intended initial provider set. Build a provider-neutral internal interface; provider-specific request and stream formats belong inside adapters.
+ARPCODE supports Bring Your Own Key (BYOK) access to **Anthropic**, **OpenRouter**, **OpenAI**, and **Google Gemini**, plus **`FakeProvider`** for deterministic development and testing. Build a provider-neutral internal interface (`ChatProvider`); provider-specific request and stream formats belong inside adapters:
+- `FakeProvider` (test/dev deterministic provider)
+- `AnthropicProvider` (first real provider)
+- `OpenRouterProvider`
+- `OpenAIProvider`
+- `GeminiProvider`
 
-The model name in the screenshot is illustrative. Do not hard-code it as the only model or assume it remains available. Model IDs, context sizes, tool support and usage reporting can change.
+The model name in the screenshot (`Claude 3.7 Sonnet`) is illustrative. Do not hard-code it as the only model or assume it remains available. Use official vendor API documentation for endpoints, parameters, model IDs, context limits, and tool-calling capabilities.
 
 ## 2. Provider adapter contract
 
-Each adapter should support, where available:
-- Provider identity and display name.
+Each adapter must support, where available:
+- Provider identity (`ProviderId`) and display name.
 - Credential test/validation.
-- Provider model catalogue or a controlled configured list.
-- Model capabilities: streaming, tool calling, context budget, multimodal support if relevant, usage reporting.
-- Request construction and response parsing.
-- Streaming text and structured tool-call parsing.
-- Cancellation and timeout.
-- Usage metadata/provider request ID.
-- Typed provider error classification.
+- Hybrid model catalogue: curated local metadata (verified IDs, context windows, tool-calling & streaming flags) combined with cached live discovery (`model_cache`) and graceful offline fallback.
+- Request construction and response parsing using native tool-call protocols mapped to normalized internal types.
+- Streaming text deltas, tool-call deltas, structured tool results, and usage metadata/request ID.
+- Explicit cancellation (`CancellationToken`) and request timeouts.
+- Typed provider error classification (invalid key/auth, insufficient credits, rate limit, network failure, provider outage, invalid model, unsupported tool call, context length, timeout, interrupted/malformed stream).
 
 Conceptual Rust contract (not final code):
 
@@ -37,15 +40,12 @@ trait ChatProvider {
 
 Use native tool-call protocols inside adapters, then map them to a common internal representation. Do not flatten away provider-specific capability differences.
 
-## 3. Implementation order
+## 3. Confirmed implementation order (`ADR-003`)
 
-1. Build a fake provider for deterministic tests.
-2. Select the first real provider based on the user's preference and existing ARPCODE code.
-3. Implement that provider end-to-end, including tools and streaming.
-4. Add remaining Anthropic, OpenAI, Google and OpenRouter adapters in agreed order.
-5. Run shared adapter contract tests against all supported adapters.
-
-Confirm the first provider during discovery. Keep the adapter interface stable.
+1. **`FakeProvider`** first for deterministic offline tests and UI development.
+2. **`AnthropicProvider`** first real provider end-to-end (streaming, native tools, usage, error mapping).
+3. **`OpenRouterProvider`**, **`OpenAIProvider`**, and **`GeminiProvider`** integrated through the shared `ChatProvider` interface.
+4. Run the shared adapter contract suite against every supported provider (never calling paid APIs in automated CI without explicit authorization).
 
 ## 4. Credentials
 
@@ -89,27 +89,26 @@ Set hard limits for tool count, provider duration, process duration, request/res
 ## 7. Plan and Build rules
 
 ### Plan
-- Expose only list/read/search and read-only Git status/diff.
-- Do not expose patch application, file writes, process execution, commit or push tools.
-- Reject any mutating request in backend.
-- Return a structured plan: steps, affected files, assumptions, risks and verification.
+- Strictly read-only on user projects: expose only `list_files`, `read_file`, `search_workspace`, `git_status`, and `git_diff`.
+- Do not expose `propose_patch`, `apply_patch`, `revert_patch`, `run_command`, file writes/deletions, or Git mutation tools.
+- Reject any mutating request in Rust backend and tool registry even if requested by a model or forged IPC.
+- Switching to/from Plan updates backend session policy immediately so race conditions cannot bypass read-only enforcement.
+- Return structured plan guidance: steps, affected files, assumptions, risks and verification.
 
 ### Build
-- Expose read tools and patch proposal; mutation remains permission-controlled.
-- Default v1 asks for approval before applying each patch batch.
-- Process execution requires separate approval. A configurable allowlist is a later feature after threat review.
-- Keep operations inside selected workspace unless the user explicitly authorises another root.
-- Never auto-commit, auto-push, delete files or edit global developer config.
+- Expose read tools plus `propose_patch`, `apply_patch`, `revert_patch`, and `run_command`.
+- Every patch application, patch reversion, and workspace command execution requires explicit user approval in v1 (`ADR-006`).
+- Keep operations inside selected workspace root.
+- Never auto-commit, auto-push, reset, clean, delete files unapproved, or edit global developer config.
 
-## 8. Context budget and compaction
+## 8. Context budget and compaction (`/compact` — P0)
 
-- Use selected model metadata for context budget when available.
+- Use selected model metadata for context budget when available (from hybrid catalogue).
 - Label approximate local token counts as estimates.
 - Reserve budget for system policy, tool schemas/results and assistant output.
 - Apply file/byte/count limits before request construction.
-- Store compacted summaries linked to original turns.
-- `/compact` does not delete original transcript.
-- Let users inspect the summary.
+- Implement `/compact` as a **P0** command storing summaries locally in SQLite (`session_summaries`) linked to covered sequence/turns while **preserving all original conversation messages** non-destructively.
+- Let users inspect the summary and clearly disclose when compaction triggers a cloud AI provider call that may consume API credits; handle compaction failures gracefully without losing messages.
 - Never silently truncate a file; report omitted content and reason.
 
 ## 9. Retry and failure strategy

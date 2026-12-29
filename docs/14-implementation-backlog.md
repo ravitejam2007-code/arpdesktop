@@ -16,17 +16,17 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 1 — Product and design (SPEC)
 
-- [ ] SPEC-001 Approve P0 requirements.
-- [ ] SPEC-002 Confirm patch approval and process execution policy.
-- [ ] SPEC-003 Confirm provider implementation order/model catalogue approach.
-- [ ] SPEC-004 Recreate Home screen.
-- [ ] SPEC-005 Recreate Session screen including tool/patch states.
-- [ ] SPEC-006 Recreate slash/context palette and keyboard map.
-- [ ] SPEC-007 Define empty, loading, error, approval, compact and narrow states.
-- [ ] SPEC-008 Calibrate design tokens from screenshots.
-- [ ] SPEC-009 Complete threat model and IPC contract.
+- [x] SPEC-001 Approve P0 requirements. *(Reconciled 2026-12-29 in [01-product-requirements.md](01-product-requirements.md): `36 FRs` (`34 P0`, `2 P1`), including `/compact` promoted to `P0` (`FR-018`) and `FR-034`–`FR-036`, plus `12 NFRs` and [REQUIREMENT_TRACEABILITY_MATRIX.md](audits/REQUIREMENT_TRACEABILITY_MATRIX.md).)*
+- [x] SPEC-002 Confirm patch approval and process execution policy. *(Resolved 2026-12-29 in `ADR-006`, [01-product-requirements.md](01-product-requirements.md) § 6, and [08-workspace-tools-git.md](08-workspace-tools-git.md): explicit approval bound to `action_hash` required in v1 for every patch apply, tracked patch revert, and command execution.)*
+- [x] SPEC-003 Confirm provider implementation order/model catalogue approach. *(Resolved 2026-12-29 in `ADR-003` and [07-ai-provider-agent-runtime.md](07-ai-provider-agent-runtime.md): `FakeProvider` -> `AnthropicProvider` -> `OpenRouterProvider`, `OpenAIProvider`, `GeminiProvider`, with hybrid curated + cached live discovery catalogue.)*
+- [x] SPEC-004 Recreate Home screen. *(Finalized in [02-ux-ui-specification.md](02-ux-ui-specification.md) § 3 for light-mode Screen A layout, composer, selectors, project/Git states, and settings entry.)*
+- [x] SPEC-005 Recreate Session screen including tool/patch states. *(Finalized in [02-ux-ui-specification.md](02-ux-ui-specification.md) § 4 including bounded/virtualized messages, auto-scroll/Return-to-latest, tool/command output cards, patch review/revert, and `/compact` inspection.)*
+- [x] SPEC-006 Recreate slash/context palette and keyboard map. *(Finalized in [02-ux-ui-specification.md](02-ux-ui-specification.md) § 5 covering all 5 P0 commands, `@` references, `Ctrl+K`, focus restore, and Windows WebView2 shortcut collision check requirement.)*
+- [x] SPEC-007 Define empty, loading, error, approval, compact and narrow states. *(Finalized in [01-product-requirements.md](01-product-requirements.md) § 4 and [02-ux-ui-specification.md](02-ux-ui-specification.md) § 6.)*
+- [ ] SPEC-008 Calibrate design tokens from screenshots. *(Blocked on visual reference assets `R-017`: semantic CSS token schema finalized in [02-ux-ui-specification.md](02-ux-ui-specification.md) § 7; exact pixel/hex screenshot calibration deferred until the 3 reference screenshots are supplied and recorded as a final visual QA blocker for `REL-003`.)*
+- [x] SPEC-009 Complete threat model and IPC contract. *(Finalized in [09-data-storage.md](09-data-storage.md) (`13` SQLite tables), [10-security-privacy.md](10-security-privacy.md), and [11-ipc-contracts.md](11-ipc-contracts.md) (`29` commands, `22` events, unified enums).)*
 
-**Gate B:** UX, permission policy and contracts reviewed.
+**Gate B:** UX, permission policy and contracts reviewed. *(Specification reconciliation completed 2026-12-29 across SRS, DB, IPC, Security, UX, and [REQUIREMENT_TRACEABILITY_MATRIX.md](audits/REQUIREMENT_TRACEABILITY_MATRIX.md), with `SPEC-008` screenshot calibration explicitly logged as visual QA blocker `R-017`. Stopped for user Gate B approval prior to Stage 2/3 scaffolding.)*
 
 ## Phase 2 — Desktop foundation (FOUND)
 
@@ -56,56 +56,56 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 4 — Providers and secrets (PROV)
 
-- [ ] PROV-001 Implement fake provider and shared contract suite.
-- [ ] PROV-002 Implement OS keychain abstraction.
+- [ ] PROV-001 Implement fake provider (`FakeProvider`) and shared contract suite.
+- [ ] PROV-002 Implement OS credential storage abstraction (Windows Credential Manager).
 - [ ] PROV-003 Add credential save/test/delete commands.
 - [ ] PROV-004 Build provider settings UI.
-- [ ] PROV-005 Implement first real provider.
-- [ ] PROV-006 Add model catalogue/capabilities contract.
-- [ ] PROV-007 Add remaining Anthropic/OpenAI/Google/OpenRouter adapters.
+- [ ] PROV-005 Implement `AnthropicProvider` (first real provider).
+- [ ] PROV-006 Add hybrid model catalogue/capabilities contract (`model_cache`).
+- [ ] PROV-007 Add `OpenRouterProvider`, `OpenAIProvider` and `GeminiProvider` adapters.
 - [ ] PROV-008 Add provider error/retry/cancel tests.
 
-**Gate E:** chosen provider works; raw key never enters frontend/logs/database.
+**Gate E:** `FakeProvider` and `AnthropicProvider` + remaining providers pass; raw key never enters frontend/logs/database.
 
 ## Phase 5 — Session and streaming (SESS)
 
-- [ ] SESS-001 Implement project/session/message/turn storage.
-- [ ] SESS-002 Implement session create/list/load.
-- [ ] SESS-003 Build session header and message list.
+- [ ] SESS-001 Implement project/session/message/turn/summary storage.
+- [ ] SESS-002 Implement session create/list/load/rename/delete.
+- [ ] SESS-003 Build conversation header and bounded/auto-scroll message list.
 - [ ] SESS-004 Implement provider streaming parser.
 - [ ] SESS-005 Emit ordered assistant delta events.
-- [ ] SESS-006 Implement React event reducer.
+- [ ] SESS-006 Implement React event reducer aligned to `22` IPC events.
 - [ ] SESS-007 Build persistent composer.
 - [ ] SESS-008 Implement cancel/stop/interrupted state.
 - [ ] SESS-009 Implement session restoration after restart.
 
-**Gate F:** open project → select provider → send → stream → restart → reopen session works.
+**Gate F:** open project → select provider → send → stream → restart → reopen/rename/delete session works.
 
 ## Phase 6 — Context and command palette (CTX)
 
 - [ ] CTX-001 Implement bounded file list/read/search.
-- [ ] CTX-002 Add path/symlink controls and security tests.
+- [ ] CTX-002 Add path/symlink/junction controls and security tests.
 - [ ] CTX-003 Build `@` context palette.
 - [ ] CTX-004 Build slash command palette.
-- [ ] CTX-005 Implement `/plan`, `/build`, `/model`, `/diff`, `/compact`.
-- [ ] CTX-006 Add shortcuts/focus/IME tests.
-- [ ] CTX-007 Implement compaction summary without deleting transcript.
+- [ ] CTX-005 Implement `/plan`, `/build`, `/model`, `/diff`, `/compact` (all P0).
+- [ ] CTX-006 Add shortcuts/WebView2 collision/focus/IME tests.
+- [ ] CTX-007 Implement P0 `/compact` non-destructive summary without deleting transcript.
 
 **Gate G:** context and commands work without workspace boundary bypass.
 
 ## Phase 7 — Build tools and review (BUILD)
 
-- [ ] BUILD-001 Define tool registry and schema validation.
-- [ ] BUILD-002 Implement backend Plan/Build policy state machine.
+- [ ] BUILD-001 Define tool registry (`9` tools) and schema validation.
+- [ ] BUILD-002 Implement backend Plan/Build policy state machine + atomic mode switch.
 - [ ] BUILD-003 Implement tool activity events/cards.
-- [ ] BUILD-004 Implement structured patch proposal.
+- [ ] BUILD-004 Implement structured patch proposal (`propose_patch`).
 - [ ] BUILD-005 Build diff viewer and review UI.
-- [ ] BUILD-006 Implement approval request/resolution.
-- [ ] BUILD-007 Implement stale-patch detection and safe apply.
-- [ ] BUILD-008 Implement reject/audit trail.
-- [ ] BUILD-009 Implement Git diff summary after changes.
-- [ ] BUILD-010 Implement bounded command runner with approval.
-- [ ] BUILD-011 Test process cancellation/output caps.
+- [ ] BUILD-006 Implement hash-bound approval request/resolution (`approvals`).
+- [ ] BUILD-007 Implement stale-patch detection and safe `apply_patch`.
+- [ ] BUILD-008 Implement reject, tracked `revert_patch`, and audit trail.
+- [ ] BUILD-009 Implement read-only `git_status` / `git_diff` summary after changes.
+- [ ] BUILD-010 Implement bounded shell-free `run_command` with approval.
+- [ ] BUILD-011 Test process cancellation/timeout/output caps.
 
 **Gate H:** user can review/approve patch; Plan cannot mutate; process execution is bounded/approved.
 

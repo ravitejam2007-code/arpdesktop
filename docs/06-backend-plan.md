@@ -45,14 +45,11 @@ crates/
 
 ## 4. Backend milestones
 
-### BE-0 — Preserve and extract current core
-- Audit Rust/TUI source, agent loop, providers, tool registry, event model, config and tests.
-- Identify pure domain logic that can be extracted without UI dependencies.
-- Keep current TUI compiling during extraction.
-- Add characterisation tests before refactoring.
-- Avoid unrelated renderer changes.
+### BE-0 — Greenfield domain boundary (Legacy extraction retired)
+- **Phase 0 resolution (2026-12-29):** Standalone greenfield build confirmed (`ADR-001`); no legacy Rust/TUI codebase exists or is imported.
+- Preserve strict separation between pure Rust domain modules (`arpcode-core` / domain services) and Tauri IPC/window glue.
 
-**Acceptance:** current TUI remains buildable or intentional retirement is documented; shared core has no TUI renderer dependency.
+**Acceptance:** Core domain types, state machines, policy rules, and storage repositories compile and test independently of Tauri WebView runtime.
 
 ### BE-1 — Domain and contracts
 Define IDs for project/session/message/turn/tool/patch/provider; `AgentMode::{Plan, Build}`; session/turn states; typed message parts; tool calls/results; approval and patch models; provider metadata without raw secret; typed error envelope.
@@ -69,13 +66,13 @@ Define IDs for project/session/message/turn/tool/patch/provider; `AgentMode::{Pl
 **Acceptance:** fresh migration, reopen, recovery and secret-scan tests pass.
 
 ### BE-3 — Provider adapters
-- Define provider trait and normalized stream events.
-- Build fake provider for repeatable tests.
-- Implement one real provider end-to-end, then the remainder.
-- Support streaming text, tool calls, usage, cancel and typed errors.
-- Test malformed stream, disconnect, rate-limit, auth failure and timeout.
+- Define `ChatProvider` trait, normalized stream events, and hybrid model catalogue (`model_cache` + curated metadata + live discovery).
+- Build `FakeProvider` first for repeatable deterministic tests.
+- Implement `AnthropicProvider` first end-to-end (streaming, native tools, usage, cancel, errors).
+- Add `OpenRouterProvider`, `OpenAIProvider`, and `GeminiProvider` adapters behind the same interface.
+- Test malformed stream, disconnect, rate-limit, auth failure, invalid model, context-length, and timeout.
 
-**Acceptance:** shared adapter suite passes; live smoke tests are opt-in.
+**Acceptance:** shared adapter contract suite passes offline against `FakeProvider` and deterministic fixtures; live smoke tests are manual/opt-in only.
 
 ### BE-4 — Agent loop
 - Persist user message before network I/O.
@@ -106,31 +103,34 @@ Define IDs for project/session/message/turn/tool/patch/provider; `AgentMode::{Pl
 
 **Acceptance:** frontend drives v1 workflow through IPC only; no privileged WebView bypass.
 
-## 5. State machines
+## 5. State machines (aligned with `docs/11-ipc-contracts.md` § 7)
 
-Turn:
-`Created → Validating → Streaming → ToolPending/ToolRunning → Streaming → Completed`
+**Session:**
+`Ready | Working | NeedsApproval | Interrupted | Failed`
 
-Terminal alternatives: `Cancelled`, `Interrupted`, `Failed`. Approval is a waiting state, not a success state.
+**Turn:**
+`Created → Validating → Streaming → ToolPending → ToolRunning → WaitingApproval → Streaming → Completed`
 
-Tool:
+Terminal alternatives: `Cancelled`, `Interrupted`, `Failed`. Waiting/approval states are never success states.
+
+**Tool:**
 `Requested → SchemaValidated → Denied | AwaitingApproval | Approved → Running → Succeeded | Failed | Cancelled`
 
-Patch:
-`Proposed → AwaitingApproval → Rejected | Approved → Applied | Stale | Failed`
+**Patch:**
+`Proposed → AwaitingApproval → Rejected | Approved → Applied → Reverted | Stale | Failed`
 
-Reject illegal transitions without side effects.
+Reject illegal transitions and stale/tampered approvals without side effects. Enforce mode transitions (`Plan` / `Build`) atomically so an in-flight switch cannot authorize disallowed tools.
 
 ## 6. Process execution
 
-- Use executable path + structured argument list; no string interpolation into a shell.
-- Keep default command policy conservative; scripts require explicit approval.
-- Working directory must be inside workspace.
-- Set timeout, cancellation token, stdout/stderr byte cap and concurrency cap.
-- Use minimal environment; never pass provider keys.
-- Terminate child process tree on cancellation where platform permits.
-- Show exact executable, arguments, cwd and expected side effects in approval UI.
-- Record exit code, duration and truncation state.
+- Use executable path + structured argument list (`argv`); no string interpolation into an implicit shell.
+- Every command execution requires explicit user approval in v1 (`ADR-006`), showing exact executable, arguments, working directory (`cwd`), timeout, and likely side effects, bound by `action_hash`.
+- Working directory must be inside the validated workspace.
+- Set timeout, cancellation token, stdout/stderr byte cap, streaming output events, and concurrency cap.
+- Use minimal filtered environment variables; never pass provider keys.
+- Terminate child process tree on cancellation where platform permits (Windows job objects/tree kill).
+- Record exit code, duration, and truncation state.
+- **Boundary honesty:** Approved processes still execute under normal OS user permissions unless a verified OS sandbox is implemented; never describe the process runner as a full OS sandbox.
 
 ## 7. Logging and diagnostics
 

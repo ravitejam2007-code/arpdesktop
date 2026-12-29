@@ -56,14 +56,19 @@ Also include non-Git, clean Git, modified/staged/untracked, detached HEAD, ignor
 
 ### Session/streaming
 - Multiline prompt, incremental stream and final response.
-- Cancel before first token, during response and during tool.
-- Duplicate/out-of-order events.
-- App restart during stream.
-- Reopen prior session.
+- Auto-scroll follows latest response; manual upward scroll pauses auto-scroll and shows `Return to latest`.
+- Safe Markdown and syntax-highlighted code rendering without HTML execution or private chain-of-thought claims.
+- Cancel before first token, during response and during tool/command.
+- Duplicate/out-of-order/cross-session events and sequence-gap snapshot recovery.
+- App restart during stream (orphaned turn recovers to `Interrupted`).
+- Reopen, rename and delete prior session (app SQLite records removed; project files untouched).
 - Provider failure after partial text.
 
 ### Palette/context
 - `/`, `@`, `Ctrl+K`, Escape, Up/Down, Enter and Tab.
+- WebView2 shortcut interception (`Ctrl+K`, `Ctrl+B`, `Ctrl+M`, `Ctrl+D`, `Ctrl+L`) without breaking text editing or IME.
+- All five P0 commands (`/plan`, `/build`, `/model`, `/diff`, `/compact`) executed end-to-end.
+- `/compact` persists summary in `session_summaries`, preserves original `messages`, and handles compaction errors gracefully.
 - No command matches.
 - Long paths/names.
 - Excluded files and reason.
@@ -71,20 +76,20 @@ Also include non-Git, clean Git, modified/staged/untracked, detached HEAD, ignor
 - Context size/count limit reached.
 
 ### Build/patch/process
-- Apply/reject proposal.
-- Target changes after proposal => stale.
-- Patch path outside workspace or malformed diff.
+- Apply, reject and revert tracked proposal (`patch_revert`).
+- Target changes after proposal => `Stale`; target changes after apply => `patch_revert` rejected (`Stale`).
+- Patch path outside workspace or malformed diff; deletion proposal requires explicit review.
 - Partial apply/read-only target.
-- Process asks approval; timeout/cancel/output flood.
-- Git unavailable or state changes after patch.
+- Process (`run_command`) asks explicit approval with `executable`, `args`, `cwd` and `action_hash`; timeout/cancel/output flood/Windows child-tree kill.
+- Git unavailable or state changes after patch (`git_status` / `git_diff` refresh).
 
 ## 5. Security QA
 
-Test traversal/encoded traversal/mixed separators; symlink/junction escape; forged IPC; Plan mode mutation; approval reuse after argument changes; shell/argument injection; environment leakage; key in error/log/DB/export; prompt-injection repository content; unsafe HTML output; huge output; cancellation race; and concurrent file edit before patch apply.
+Test traversal/encoded traversal/mixed separators; symlink/Windows junction escape; forged IPC; Plan mode mutation and mode-switch races; approval reuse after argument changes (`action_hash` mismatch); shell/argument injection; environment leakage; canary key in error/log/DB/export/UI state; prompt-injection repository/tool output; unsafe Markdown HTML/`javascript:` link output; huge output; cancellation race; and concurrent file edit before patch apply or revert.
 
 ## 6. Visual/responsive QA
 
-Compare the Home, Session and Command Palette screens against references.
+Compare the Home, Session and Command Palette screens against references. *(Visual QA blocker `R-017`: original 3 screenshots must be added to `docs/references/` before final visual comparison sign-off.)*
 
 Suggested test widths: 1280, 1100, 967, 800, 720 and 640 logical px, plus smallest supported size. Suggested heights: 900, 763, 650 and compact height. Test actual DPI/scaling options.
 

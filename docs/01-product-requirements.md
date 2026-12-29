@@ -2,9 +2,11 @@
 
 Requirement IDs should remain stable through implementation and testing. **P0** is release-blocking; **P1** is important; **P2** is a later candidate.
 
+**Baseline & Stage 1 Reconciliation Note (2026-12-29):** The original planning baseline defined `33` functional requirements (`30 P0`, `3 P1`) and `12` non-functional requirements. During Stage 1 (`SPEC-001`), `FR-018` (`/compact`) was promoted to **P0**, and `FR-034`–`FR-036` were added to cover session deletion, approved bounded command execution, and tracked patch reversion cleanly (`36` functional requirements: `34 P0`, `2 P1`; `12` non-functional requirements). Full mapping is maintained in [REQUIREMENT_TRACEABILITY_MATRIX.md](audits/REQUIREMENT_TRACEABILITY_MATRIX.md).
+
 ## 1. Scope
 
-The first release includes project selection, BYOK provider setup, Plan/Build sessions, streamed conversation, scoped project context, command palette, visible tool activity, diff review, Git status, session persistence and desktop packaging.
+The first release is a standalone Windows 10/11 desktop application (with macOS and Linux as future platforms) covering project selection, BYOK provider setup (`FakeProvider` for tests, `Anthropic` first real provider, plus OpenRouter, OpenAI, and Google Gemini), Plan/Build sessions, streamed conversation, scoped project context, command palette (`/plan`, `/build`, `/model`, `/diff`, `/compact`), visible tool activity, diff review/approval/reversion, bounded command execution, read-only Git status/diff, SQLite session persistence, and desktop packaging.
 
 ## 2. Functional requirements
 
@@ -27,22 +29,25 @@ The first release includes project selection, BYOK provider setup, Plan/Build se
 | FR-015 | `/plan` and `/build` switch mode with clear status. | P0 | Mode transition and accessibility tests. |
 | FR-016 | `/model` opens provider/model selection without losing draft/session. | P0 | Draft state-retention test. |
 | FR-017 | `/diff` opens current workspace/agent diff. | P0 | Tests distinguish app patches from unrelated user changes. |
-| FR-018 | `/compact` stores a summary without deleting the transcript. | P1 | Original messages remain retrievable. |
+| FR-018 | `/compact` stores a summary without deleting the transcript and discloses when cloud provider calls are used. | P0 | Original messages remain retrievable; summary stored in `session_summaries`; failure handled cleanly. |
 | FR-019 | `@` selects files/folders/references only from approved workspace. | P0 | Root-boundary and exclusion tests. |
 | FR-020 | Enforce file size, file count, context byte and output limits. | P0 | At-limit and over-limit tests. |
 | FR-021 | Read/list/search allowed workspace files. | P0 | Fixture tool tests. |
-| FR-022 | Represent file edits as structured patches and show reviewable diffs. | P0 | Patch lifecycle tests. |
+| FR-022 | Represent file edits as structured patches and show reviewable diffs (deletions require explicit review). | P0 | Patch lifecycle tests; preimage hash recorded at proposal. |
 | FR-023 | Refuse stale patches rather than overwriting concurrent user edits. | P0 | File-hash mismatch test. |
-| FR-024 | Show changed-file count and truthful Git status after patch. | P0 | Integration test after apply/reject. |
+| FR-024 | Show changed-file count and truthful Git status after patch apply/revert. | P0 | Integration test after apply/reject/revert. |
 | FR-025 | Cancel active response and tool/process work. | P0 | Cancellation tests. |
 | FR-026 | Persist conversations/session state across app restart. | P0 | Restart/reopen test. |
-| FR-027 | Show Ready, Working, Needs approval, Interrupted and Error states. | P0 | State-machine/UI tests. |
+| FR-027 | Show Ready, Preparing, Streaming, Tool running, Needs approval, Applying patch, Completed, Interrupted and Error states accurately. | P0 | State-machine/UI tests matching backend status mapping. |
 | FR-028 | Preserve draft/context chips through selector and palette overlays. | P0 | Interaction regression tests. |
-| FR-029 | Provide provider/default model, appearance, approval and shortcut settings. | P1 | Settings persistence test. |
+| FR-029 | Provide provider/default model, appearance, approval and shortcut settings. | P1 | Settings persistence test (light mode prioritized for v1). |
 | FR-030 | Export redacted diagnostics without prompt content/credentials by default. | P1 | Archive secret scan. |
-| FR-031 | List and reopen prior sessions. | P0 | Persistence test. |
+| FR-031 | List, reopen and rename prior sessions. | P0 | Persistence test. |
 | FR-032 | Support keyboard navigation and visible focus. | P0 | Keyboard-only/accessibility audit. |
 | FR-033 | Resize without crash, overflow or composer disappearance. | P0 | Automated and manual resize matrix. |
+| FR-034 | Delete prior sessions (app records only) without deleting user project files. | P0 | Persistence & filesystem-safety test. |
+| FR-035 | Execute approved bounded commands using explicit executable + args (no implicit shell), streaming bounded output with timeout and cancellation. | P0 | Approval hash-binding, argv, timeout, output-cap and cancel tests. |
+| FR-036 | Revert an app-tracked applied patch only after explicit approval and verification that target files match expected post-apply hashes. | P0 | Tracked patch revert and post-hash mismatch tests. |
 
 ## 3. Non-functional requirements
 
@@ -63,17 +68,19 @@ The first release includes project selection, BYOK provider setup, Plan/Build se
 
 ## 4. User-facing states
 
-| State | Meaning | Required UI |
-|---|---|---|
-| Ready | No operation running. | Composer enabled; calm status. |
-| Preparing | Validating prompt/context. | Progress feedback; prevent duplicate submit. |
-| Streaming | Provider response arriving. | Incremental text and Stop action. |
-| Tool running | Tool executing. | Named activity row and state. |
-| Needs approval | User decision required. | Exact action/path/command and Approve/Reject. |
-| Applying patch | Approved patch being written. | Progress; prevent conflicting actions. |
-| Completed | Turn finished. | Final answer, tool summary, changed files and verification. |
-| Interrupted | Cancelled or app stopped. | Preserve transcript; safe retry/resume path. |
-| Error | Provider/tool/storage/application failure. | Safe message, retry guidance and diagnostic ID. |
+The 9 UI presentation states derive deterministically from backend `SessionStatus`, active `TurnStatus`, and active `PatchStatus` (see [11-ipc-contracts.md](11-ipc-contracts.md) § 7):
+
+| State | Backend Source (`SessionStatus` / `TurnStatus` / `PatchStatus`) | Meaning | Required UI |
+|---|---|---|---|
+| Ready | `SessionStatus::Ready` (no active turn) | No operation running. | Composer enabled; calm status. |
+| Preparing | `Working` + `TurnStatus::{Created, Validating}` | Validating prompt/context. | Progress feedback; prevent duplicate submit. |
+| Streaming | `Working` + `TurnStatus::Streaming` | Provider response arriving. | Incremental text and Stop action. |
+| Tool running | `Working` + `TurnStatus::{ToolPending, ToolRunning}` | Tool or command executing. | Named activity row and bounded output state. |
+| Needs approval | `NeedsApproval` + `TurnStatus::WaitingApproval` | User decision required. | Exact action/path/diff/argv/cwd and Approve/Reject. |
+| Applying patch | `Working` + `PatchStatus::Approved` in progress | Approved patch being written/reverted. | Progress; prevent conflicting actions. |
+| Completed | `Ready` + latest `TurnStatus::Completed` | Turn finished. | Final answer, tool summary, changed files and verification. |
+| Interrupted | `Interrupted` + `TurnStatus::{Cancelled, Interrupted}` | Cancelled or app stopped. | Preserve partial transcript; safe retry/resume path. |
+| Error | `Failed` + `TurnStatus::Failed` | Provider/tool/storage/application failure. | Safe message, retry guidance and diagnostic/correlation ID. |
 
 ## 5. MVP acceptance scenarios
 
@@ -92,10 +99,12 @@ After a key is saved and the app restarts or exports diagnostics, the key remain
 ### Resize while streaming
 When the window is resized while the composer is focused and output streams, the composer and response remain usable; no overflow/panic or negative layout dimension occurs.
 
-## 6. Discovery questions to resolve
+## 6. Stage 1 resolved scope decisions
 
-- Does desktop replace the TUI, or should both remain supported?
-- Which operating systems are v1 release blockers?
-- Should all patch batches require approval? Recommended secure default: yes.
-- What context limits fit the real repository/hardware/provider budgets? Benchmark instead of copying old TUI limits.
-- Which provider is first, and how will current models be listed?
+- **Desktop vs. TUI:** Desktop-only v1 (`Tauri 2 + React + TypeScript + Vite + Rust`); no legacy TUI/CLI imported or maintained (`ADR-001`).
+- **Target operating systems:** Windows 10/11 is the initial v1 release blocker; macOS and Linux are future platforms claimed only after verification (`ADR-001`).
+- **Patch and command approval policy:** Explicit user approval is required in v1 for every patch application, tracked patch reversion, and workspace command execution (`ADR-006`).
+- **Context budget limits:** Start with conservative, bounded defaults in Stage 3/5 (e.g., max file read bytes, max search hits, max command output bytes, reserved model output headroom) and calibrate via Stage 5/8 benchmarks rather than copying unverified numbers.
+- **Provider order and model listing:** Implement `FakeProvider` first for deterministic tests, then `AnthropicProvider` as the first real provider, followed by `OpenRouterProvider`, `OpenAIProvider`, and `GeminiProvider`. Model lists use a hybrid curated metadata + cached live API discovery catalogue (`ADR-003`).
+- **`/compact` priority:** Confirmed **P0** (`FR-014`, `FR-018`, `ADR-007`).
+- **Traceability:** Full requirement-to-test mapping is recorded in [REQUIREMENT_TRACEABILITY_MATRIX.md](audits/REQUIREMENT_TRACEABILITY_MATRIX.md).
