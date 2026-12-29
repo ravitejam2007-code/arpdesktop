@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "00000000-0000-4000-8000-000000000101",
+  "session_id": "session-fixture-1",
+  "turn_id": "turn-fixture-1",
+  "sequence": 1,
+  "occurred_at": "2026-12-29T10:00:00Z",
+  "kind": "assistant.delta",
+  "payload": {
+    "text": "Hello from ARPCODE fixture"
+  }
+}

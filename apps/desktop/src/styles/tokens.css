@@ -1,0 +1,79 @@
+:root {
+  /* Calibrated light-mode canvas & surfaces (docs/02-ux-ui-specification.md § 7) */
+  --app-bg: #f2f2f7;
+  --surface-primary: #ffffff;
+  --surface-secondary: #e9e9ef;
+  --surface-selected: #e5e5ec;
+  --surface-header: #fbfbfc;
+
+  /* Borders & keyboard focus */
+  --border-subtle: #ececf1;
+  --border-strong: #d9daed;
+  --focus-ring: #1c1c1e;
+
+  /* Typography colors */
+  --text-primary: #1c1c1e;
+  --text-secondary: #67696c;
+  --text-muted: #76767e;
+  --text-inverse: #ffffff;
+
+  /* Action accents & semantic statuses */
+  --accent: #1c1c1e;
+  --accent-hover: #2c2c2e;
+  --success: #156d4e;
+  --success-bright: #2b7b5f;
+  --warning: #c96f30;
+  --danger: #ca3f4d;
+
+  /* Diff semantics */
+  --diff-add-text: #2b7b5f;
+  --diff-add-bg: rgba(43, 123, 95, 0.08);
+  --diff-del-text: #ca3f4d;
+  --diff-del-bg: rgba(202, 63, 77, 0.08);
+
+  /* Typography scale */
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* 4px-based spacing scale & geometry */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-dialog: 16px;
+  --radius-pill: 9999px;
+
+  --composer-home-max-w: 580px;
+  --composer-conv-max-w: 640px;
+  --palette-max-w: 506px;
+
+  /* Elevation & motion */
+  --shadow-subtle: 0 1px 3px rgba(28, 28, 30, 0.04);
+  --shadow-dialog: 0 12px 32px rgba(28, 28, 30, 0.1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+
+  /* Layering & breakpoints */
+  --z-base: 1;
+  --z-overlay: 20;
+  --z-modal: 50;
+  --bp-compact: 640px;
+  --bp-medium: 800px;
+  --bp-wide: 1100px;
+}

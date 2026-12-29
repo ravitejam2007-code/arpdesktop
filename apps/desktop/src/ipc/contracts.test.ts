@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from "vitest";
+import domainEnumsFixture from "../../../../fixtures/contracts/domain_enums.json";
+import errorEnvelopeFixture from "../../../../fixtures/contracts/error_envelope.json";
+import eventEnvelopeFixture from "../../../../fixtures/contracts/event_envelope.json";
+import { isErrorEnvelope, isValidEventEnvelope, subscribeFoundationEvents } from "./client";
+import {
+  FOUNDATION_EVENT_CHANNEL,
+  PLANNED_EVENT_KINDS,
+  PLANNED_IPC_COMMANDS,
+  type AgentMode,
+  type PatchStatus,
+  type ProviderId,
+  type SessionStatus,
+  type TurnStatus,
+} from "../types/ipc";
+
+let capturedCb: ((event: { payload: unknown }) => void) | null = null;
+const mockUnlisten = vi.fn();
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (_channel: string, cb: (event: { payload: unknown }) => void) => {
+    capturedCb = cb;
+    return mockUnlisten;
+  }),
+}));
+
+describe("IPC Contract Alignment & Golden Fixtures", () => {
+  it("matches golden domain enum fixtures and baseline counts", () => {
+    const modes: AgentMode[] = ["plan", "build"];
+    expect(modes).toEqual(domainEnumsFixture.agent_modes);
+
+    const sessions: SessionStatus[] = [
+      "ready",
+      "working",
+      "needs_approval",
+      "interrupted",
+      "failed",
+    ];
+    expect(sessions).toEqual(domainEnumsFixture.session_statuses);
+
+    const turns: TurnStatus[] = [
+      "created",
+      "validating",
+      "streaming",
+      "tool_pending",
+      "tool_running",
+      "waiting_approval",
+      "completed",
+      "cancelled",
+      "interrupted",
+      "failed",
+    ];
+    expect(turns).toEqual(domainEnumsFixture.turn_statuses);
+
+    const patches: PatchStatus[] = [
+      "proposed",
+      "awaiting_approval",
+      "approved",
+      "rejected",
+      "applied",
+      "reverted",
+      "stale",
+      "failed",
+    ];
+    expect(patches).toEqual(domainEnumsFixture.patch_statuses);
+
+    const providers: ProviderId[] = ["fake", "anthropic", "openrouter", "openai", "google"];
+    expect(providers).toEqual(domainEnumsFixture.provider_ids);
+
+    expect(PLANNED_IPC_COMMANDS).toHaveLength(29);
+    expect(PLANNED_EVENT_KINDS).toHaveLength(22);
+  });
+
+  it("validates golden error and event envelopes", () => {
+    expect(isErrorEnvelope(errorEnvelopeFixture)).toBe(true);
+    expect(isErrorEnvelope({ code: "only_code" })).toBe(false);
+    expect(isValidEventEnvelope(eventEnvelopeFixture)).toBe(true);
+    expect(isValidEventEnvelope({ kind: "missing_fields" })).toBe(false);
+  });
+
+  it("deduplicates repeated event_id deliveries and cleans up listener", async () => {
+    const received: string[] = [];
+    const invalid: unknown[] = [];
+
+    const unlisten = await subscribeFoundationEvents(
+      (env) => received.push(env.event_id),
+      (bad) => invalid.push(bad)
+    );
+
+    expect(FOUNDATION_EVENT_CHANNEL).toBe("arpcode://foundation-event");
+    capturedCb?.({ payload: eventEnvelopeFixture });
+    capturedCb?.({ payload: eventEnvelopeFixture });
+    capturedCb?.({ payload: { broken: true } });
+
+    expect(received).toEqual([eventEnvelopeFixture.event_id]);
+    expect(invalid).toHaveLength(1);
+
+    unlisten();
+    expect(mockUnlisten).toHaveBeenCalledTimes(1);
+  });
+});

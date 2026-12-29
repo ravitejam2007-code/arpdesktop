@@ -1,0 +1,9 @@
+{
+  "code": "permission_denied",
+  "message": "This action is not allowed in Plan mode.",
+  "correlation_id": "00000000-0000-4000-8000-000000000001",
+  "retryable": false,
+  "details": {
+    "action": "apply_patch"
+  }
+}

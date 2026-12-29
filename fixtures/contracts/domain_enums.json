@@ -1,0 +1,39 @@
+{
+  "agent_modes": ["plan", "build"],
+  "session_statuses": ["ready", "working", "needs_approval", "interrupted", "failed"],
+  "turn_statuses": [
+    "created",
+    "validating",
+    "streaming",
+    "tool_pending",
+    "tool_running",
+    "waiting_approval",
+    "completed",
+    "cancelled",
+    "interrupted",
+    "failed"
+  ],
+  "tool_statuses": [
+    "requested",
+    "schema_validated",
+    "denied",
+    "awaiting_approval",
+    "approved",
+    "running",
+    "succeeded",
+    "failed",
+    "cancelled"
+  ],
+  "patch_statuses": [
+    "proposed",
+    "awaiting_approval",
+    "approved",
+    "rejected",
+    "applied",
+    "reverted",
+    "stale",
+    "failed"
+  ],
+  "provider_ids": ["fake", "anthropic", "openrouter", "openai", "google"],
+  "approval_kinds": ["apply_patch", "revert_patch", "run_command"]
+}

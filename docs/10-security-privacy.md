@@ -69,8 +69,8 @@ Approval is bound to exact action ID/hash. Changed arguments invalidate approval
 
 - **Least-privilege capability (`src-tauri/capabilities/default.json`):** Grant only main window core window/event permissions and native folder dialog (`dialog:allow-open` scoped to directory selection only). Grant **zero** `fs:*` or `shell:*` WebView plugin permissions—all project filesystem, Git, credential, provider HTTP, and process operations execute strictly behind ARPCODE's `29` narrow Rust IPC commands.
 - **Content Security Policy (`tauri.conf.json`):**
-  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
-  *(WebView makes zero direct external network requests; only Rust makes HTTPS calls to providers.)*
+  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+  *(Verified against official Tauri v2 docs: WebView makes zero external network calls, allowing only `ipc:` and `http://ipc.localhost` for the Tauri IPC bridge; in `tauri dev`, Tauri automatically supplements dev HMR connectivity.)*
 - **Safe Markdown & External Links:** Disable raw HTML evaluation in the Markdown renderer, block `javascript:`/`data:` URI schemes in rendered links, and validate external link openings to `https://` only with explicit confirmation or safe opener policy.
 - Exclude development capabilities and devtools permissions from release builds.
 

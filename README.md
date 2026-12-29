@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026 (Stage 2 Design Completed: 29 December 2026)  
-**Status:** Stage 0/1 committed locally (`9838511`, `d96ddad`); Stage 2 System & UI Design (including `docs/references/*.png` visual calibration) complete — awaiting Stage 3 Foundation approval.
+**Prepared:** 25 December 2026 (Stage 3 Foundation Completed: 29 December 2026)  
+**Status:** Stage 0/1/2 committed locally (`9838511`, `d96ddad`, `98b04ab`); Stage 3 Application Foundation (`apps/desktop/`, Gate C) implemented & verified — awaiting user review and Slice 2 approval.
 
 ## Purpose
 
@@ -105,3 +105,26 @@ A user can open a local project, configure a provider key safely, select a compa
 ## How to use this plan
 
 Treat each section as an SDLC gate. Build small vertical slices. Every feature needs a requirement ID, UI states, a Rust contract, a permission rule, tests and acceptance evidence. Record important technical choices in ADRs.
+
+## Repeatable Development & Verification Commands (Windows)
+
+From `apps/desktop/` (initialize Visual Studio MSVC environment via `vcvars64.bat` if running outside a Developer PowerShell):
+
+```powershell
+# Frontend quality & test suite
+npm install
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+
+# Rust & Tauri backend checks (inside apps/desktop/src-tauri/ with vcvars64.bat)
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+
+# Desktop dev launch & standalone embedded debug build (inside apps/desktop/)
+npm run tauri dev
+npx tauri build --debug --no-bundle
+```

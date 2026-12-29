@@ -23,8 +23,8 @@ Initial estimates; revise after repository audit and threat model.
 | R-017 | Visual parity between built app and reference screens (`REL-003`). | Medium | Medium | **Stage 2 calibrated (2026-12-29):** After Gate B conditional exception, all 3 screenshots were added to `docs/references/*.png` and tokens calibrated (`SPEC-008`); run final implemented-UI visual comparison in Stage 5 (`REL-003`). |
 | R-018 | User assumes all prompt data stays local. | Medium | High | Provider data-transfer disclosure, show provider/model, no silent failover. |
 | R-019 | Process behaviour differs across OSs. | Medium | High | Process abstraction, Windows-first verification, structured argv, avoid shell assumptions. |
-| R-020 | Existing uncommitted work lost during restructuring. | Low | Critical | **Stage 0/1 committed (`9838511`, `d96ddad`):** Local Git baseline active on `main`; Stage 2 changes tracked in working tree pending explicit commit authorization. |
-| R-021 | Sandboxed `vswhere` COM lookup vs. unverified Stage 3 Rust build. | Medium | Medium | VS 2022 Community MSVC `14.44.35207` (`cl.exe`/`link.exe`) and Windows SDK `10.0.26100.0` verified on disk; build remains **not verified** until Stage 3 `cargo`/`tauri` compilation smoke test passes (using `vcvars64.bat` or non-sandboxed VS shell if needed). |
+| R-020 | Existing uncommitted work lost during restructuring. | Low | Critical | **Stage 0/1/2 committed (`9838511`, `d96ddad`, `98b04ab`):** Local Git baseline active on `main`; Stage 3 foundation files & lockfiles uncommitted pending review and explicit commit approval. |
+| R-021 | Sandboxed `vswhere` COM lookup vs. Windows Rust/Tauri build. | **Closed (Mitigated)** | Low | **Stage 3 verified (2026-12-29):** VS 2022 Community MSVC `14.44.35207` (`cl.exe`/`link.exe`) + Windows SDK `10.0.26100.0` compiled and linked Tauri `2.13.1`, `libsqlite3-sys`, `11/11` Rust tests, `tauri dev`, and standalone embedded `arpcode-desktop.exe` using `vcvars64.bat`. |
 
 ## Automatic release blockers
 

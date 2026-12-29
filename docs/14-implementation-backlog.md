@@ -30,17 +30,17 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 2 — Desktop foundation (FOUND)
 
-- [ ] FOUND-001 Add Tauri desktop shell without breaking current app.
-- [ ] FOUND-002 Add React/TypeScript/Vite frontend.
-- [ ] FOUND-003 Add production capability/CSP baseline.
-- [ ] FOUND-004 Add typed IPC wrappers.
-- [ ] FOUND-005 Add typed event envelope and subscription cleanup.
-- [ ] FOUND-006 Add Rust errors and frontend mapping.
-- [ ] FOUND-007 Add structured redacted logging.
-- [ ] FOUND-008 Add SQLite migration runner/app data directory.
-- [ ] FOUND-009 Add CI format/lint/type-check/test/build gates.
+- [x] FOUND-001 Add Tauri desktop shell without breaking current app. *(Completed 2026-12-29: Tauri `2.13.1` shell initialized in `apps/desktop/src-tauri/` with standalone greenfield `arpcode-desktop.exe` verified in `tauri dev` and `tauri build --debug --no-bundle`.)*
+- [x] FOUND-002 Add React/TypeScript/Vite frontend. *(Completed 2026-12-29: React `19.3.1`, TypeScript `5.9.3` strict mode, Vite `7.3.8`, calibrated `tokens.css`/`global.css`, UI primitives, `ErrorBoundary`, and Foundation Shell verified in `apps/desktop/src/`.)*
+- [x] FOUND-003 Add production capability/CSP baseline. *(Completed 2026-12-29: `capabilities/default.json` grants only narrow core window/event permissions with zero `fs:*`/`shell:*`; CSP in `tauri.conf.json` restricts to `'self'` and `ipc: http://ipc.localhost` per official Tauri v2 docs and passed standalone production-CSP smoke test.)*
+- [x] FOUND-004 Add typed IPC wrappers. *(Completed 2026-12-29: `src/types/ipc.ts` & `src/ipc/client.ts` wrap `foundation_health_check` and `foundation_trigger_roundtrip_event` cleanly without registering unfinished slice commands; contract fixture parity verified in Rust & Vitest.)*
+- [x] FOUND-005 Add typed event envelope and subscription cleanup. *(Completed 2026-12-29: `events/mod.rs` `EventEnvelope<T>` with monotonic sequence + `subscribeFoundationEvents` listener deduplication & `unlisten` cleanup verified.)*
+- [x] FOUND-006 Add Rust errors and frontend mapping. *(Completed 2026-12-29: `errors/mod.rs` implements all `18` `ErrorCode`s -> redacted `ErrorEnvelope`; `normalizeIpcError` & live UI validation rejection verified.)*
+- [x] FOUND-007 Add structured redacted logging. *(Completed 2026-12-29: `security/mod.rs` configures structured `tracing_subscriber` JSON logging & secret-redaction helpers verified by unit tests and live Tauri logs.)*
+- [x] FOUND-008 Add SQLite migration runner/app data directory. *(Completed 2026-12-29: `storage/mod.rs` & `0001_initial.sql` create all `13` tables + `8` indexes with WAL, `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`, SHA-256 checksums, orphan recovery, and real `%APPDATA%\com.arpcode.desktop\arpcode.db` verification.)*
+- [x] FOUND-009 Add CI format/lint/type-check/test/build gates. *(Completed 2026-12-29: `.github/workflows/ci.yml`, `fixtures/fixture-project/`, `fixtures/contracts/*.json`, Prettier, ESLint, `tsc --noEmit`, Vitest, `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test` verified green.)*
 
-**Gate C:** clean checkout launches desktop shell and typed Rust round-trip; CI green.
+**Gate C:** clean checkout launches desktop shell and typed Rust round-trip; CI green. *(Verified 2026-12-29: `5/5` Vitest tests, `11/11` Rust tests, `tauri dev`, standalone embedded `arpcode-desktop.exe`, and [STAGE_3_FOUNDATION_SCREENSHOT.png](audits/STAGE_3_FOUNDATION_SCREENSHOT.png) passed; awaiting Stage 3 commit & Slice 2 approval.)*
 
 ## Phase 3 — Home and project (HOME)
 

@@ -185,10 +185,9 @@ Recorded host installations (Phase 0):
 - **Windows SDK:** `10.0.26100.0` (`C:\Program Files (x86)\Windows Kits\10\`)
 - **Edge WebView2 Runtime:** `159.0.4402.78`
 
-**Verification Procedure (to execute in Stage 3 — NOT yet build-verified):**
-1. Note restricted-environment caveat: `vswhere.exe` returned `[]` inside sandboxed shells due to COM/instance isolation; if `cargo` cannot auto-locate `link.exe` inside a restricted shell, initialize MSVC environment via `"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"` or run Stage 3 builds in a standard Developer PowerShell / unblocked build shell.
-2. Run frontend checks (`npm run typecheck`, `npm run lint`, `npm run build`, `npm test`) and Rust checks (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `cargo tauri build --debug` or smoke bundle).
-3. Mark Windows build environment **build-verified** only after a real Tauri + Rust + bundled SQLite compilation smoke test succeeds end-to-end.
+**Verification Status (Verified 2026-12-29 — Build-Verified):**
+1. **Restricted-shell note:** Without `vcvars64.bat`, sandboxed `vswhere.exe` returns `[]` and `cargo` reports `link.exe not found`. Initializing `"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"` resolves `cl.exe`, `link.exe`, and Windows SDK `10.0.26100.0` cleanly.
+2. **Verified passing:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (`5/5`), `npm run build`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (`11/11` including bundled `libsqlite3-sys`), `npx tauri build --debug --no-bundle`, live `npm run tauri dev`, and standalone embedded `arpcode-desktop.exe` IPC/event/shutdown smoke tests.
 
 ## 7. Logging and diagnostics
 

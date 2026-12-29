@@ -44,20 +44,20 @@ Deliverables: calibrated UX specification & tokens, frontend/backend hierarchies
 
 **Exit gate:** frontend/backend can implement against stable contracts; no privileged capability exists without a policy. *(Stage 2 completed 2026-12-29; awaiting user approval to start Stage 3 foundation scaffolding.)*
 
-### Stage 3 — Foundation and developer experience
+### Stage 3 — Foundation and developer experience *(Completed — Gate C Verified 2026-12-29)*
 **Objective:** create a repeatable development environment.
 
 Activities:
-- Initialize Tauri 2 shell, React/TypeScript (strict)/Vite frontend (`npm`) and Rust backend (`Cargo`).
-- Configure formatting, linting, type checks, Rust tests and CI.
-- Add SQLite migrations and redacted structured logging.
-- Configure least-privilege Tauri capabilities and CSP.
-- Create fixture project and `FakeProvider`.
-- Commit `package-lock.json` and `Cargo.lock` only after explicit authorization.
+- Initialized Tauri `2.13.1` shell, React `19.3.1`/TypeScript `5.9.3` (strict)/Vite `7.3.8` frontend (`npm`) and Rust backend (`Cargo`) in `apps/desktop/`.
+- Configured formatting, linting, type checks, Vitest, Rust tests, and `.github/workflows/ci.yml`.
+- Implemented SQLite `0001_initial.sql` (`13` tables, `8` indexes, WAL, FKs, SHA-256 checksums, orphan recovery) and redacted `tracing` JSON logging.
+- Configured least-privilege Tauri `capabilities/default.json` and Tauri v2 CSP (`ipc: http://ipc.localhost`).
+- Created disposable `fixtures/fixture-project/`, golden `fixtures/contracts/*.json`, and deterministic `FakeProvider`.
+- Generated `package-lock.json` and `Cargo.lock` (uncommitted pending explicit user commit authorization).
 
-Deliverables: basic app shell, green CI and one typed IPC command/event round-trip.
+Deliverables: `apps/desktop` foundation shell, verified `tauri dev` + embedded binary launch, green local checks, and live IPC health/event round-trip (`STAGE_3_FOUNDATION_SCREENSHOT.png`).
 
-**Exit gate:** a fresh checkout runs the documented dev command; tests do not require live API keys.
+**Exit gate:** a fresh checkout runs the documented dev command; tests do not require live API keys. *(Gate C verified 2026-12-29; awaiting user approval to commit Stage 3 and start Stage 4 Slice 2.)*
 
 ### Stage 4 — Implementation (vertical slices)
 Recommended order matching the 8 vertical slices:
