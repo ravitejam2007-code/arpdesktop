@@ -1,0 +1,161 @@
+# 03 — SDLC and Delivery Roadmap
+
+## 1. Delivery model
+
+Use an iterative SDLC with formal stage gates and short vertical slices. Do not complete the entire frontend first and then build the backend. A feature is complete only when its UI, Rust service, permission rule, persistence behaviour, tests and acceptance evidence are all present.
+
+## 2. SDLC stages
+
+### Stage 0 — Initiation and repository discovery
+**Objective:** establish the real starting point and protect existing work.
+
+Activities:
+- Inspect current branch, worktree, uncommitted changes, tags and recent commits.
+- Record package layout, language/runtime versions, build/test/lint commands and known failures.
+- Identify current TUI modules, agent loop, provider code, tool definitions, storage and configuration.
+- Run the existing test suite before changing files; save the baseline report.
+- Map modules as reuse, extract, wrap, defer or retire.
+- Confirm target operating systems and current toolchain.
+
+Deliverables: repository audit, baseline build/test report, reuse map, and approved desktop-integration decision.
+
+**Exit gate:** current application can still be built/tested from a clean checkout, or every baseline failure is documented. No existing feature is removed during setup.
+
+### Stage 1 — Requirements and scope
+**Objective:** approve the v1 product boundary.
+
+Activities:
+- Review charter and SRS.
+- Confirm TUI coexistence/retirement, OS support matrix, provider order, default approval policy and context limits.
+- Turn each P0 requirement into an issue with acceptance criteria.
+- Build a traceability matrix: requirement → UX → contract → implementation → tests.
+
+Deliverables: approved P0/P1 scope, traceability matrix and product backlog.
+
+**Exit gate:** every P0 has acceptance criteria and a test strategy; no open scope issue blocks architecture.
+
+### Stage 2 — UX, architecture and threat design
+**Objective:** define screens, module boundaries and security controls before implementation.
+
+Activities:
+- Recreate the three reference screens as desktop layouts.
+- Specify empty, working, error, approval and resize states.
+- Define Rust domain types, Tauri command/event envelopes and provider interface.
+- Threat-model files, processes, IPC, secrets, model-generated tool calls and patch apply.
+- Record ADRs for shell, storage, providers, streaming and patch approval.
+
+Deliverables: UX specification, component inventory, architecture diagram, IPC contract, threat model and ADRs.
+
+**Exit gate:** frontend/backend can implement against stable contracts; no privileged capability exists without a policy.
+
+### Stage 3 — Foundation and developer experience
+**Objective:** create a repeatable development environment.
+
+Activities:
+- Establish workspace layout without breaking the current TUI.
+- Add Tauri shell, React/Vite frontend and Rust host.
+- Add formatting, linting, type checks, Rust tests and CI.
+- Add SQLite migrations and redacted structured logging.
+- Configure least-privilege Tauri capabilities and CSP.
+- Create fixture project and fake provider.
+
+Deliverables: basic app shell, green CI and one typed IPC command/event round-trip.
+
+**Exit gate:** a fresh checkout runs the documented dev command; tests do not require live API keys.
+
+### Stage 4 — Implementation (vertical slices)
+Recommended order:
+1. App shell + home screen + project picker.
+2. Provider setup + secure keychain + model selector.
+3. Session creation + message persistence + streamed text.
+4. Session header/status + persistent composer + cancel.
+5. Workspace context: list/read/search + `@` picker.
+6. Slash palette + Plan/Build state machine.
+7. Git status/diff.
+8. Tool orchestration + approval gate.
+9. Patch proposal + stale detection + diff review/apply/reject.
+10. Approved command execution + output summary.
+11. Session recovery, diagnostics and settings.
+
+**Exit gate per slice:** acceptance tests pass, no known security bypass exists, and UI/backend state stays consistent.
+
+### Stage 5 — Verification and validation
+Activities:
+- Run unit, component, IPC contract, provider contract, integration, E2E, security, accessibility, performance and regression tests.
+- Use mock provider servers for deterministic provider tests; use limited live smoke tests separately.
+- Test Windows packaging/install/upgrade/uninstall.
+- Test resize, long text, high DPI, keyboard-only use, offline and cancellation.
+- Test path traversal, symlinks, shell injection, stale patches and secret leakage.
+
+Deliverables: test report, security findings, performance baseline and release-candidate defect list.
+
+**Exit gate:** all P0 requirements pass; no open critical/high security issue; release blockers are closed or explicitly accepted.
+
+### Stage 6 — Release and deployment
+Activities:
+- Configure application metadata, icons and installer.
+- Sign builds where platform requirements/certificates allow.
+- Create versioning and release notes.
+- Verify clean install, upgrade, recovery and uninstall behaviour.
+- Publish checksums and verified install instructions.
+- Keep diagnostics opt-in and redacted.
+
+**Exit gate:** packaged build installs and launches on each claimed OS.
+
+### Stage 7 — Operations and maintenance
+Activities:
+- Triage bugs/crashes.
+- Monitor provider API and model changes.
+- Patch dependencies on a planned cadence.
+- Maintain migration compatibility and recovery tests.
+- Prioritise based on user workflow quality, not feature count.
+
+**Exit gate:** each release has known issues, rollback guidance and migration path.
+
+## 3. Parallel workstreams
+
+| Workstream | Deliverables | Dependency |
+|---|---|---|
+| Product/UX | SRS, screen states, tokens, usability checks | Scope |
+| Frontend | React screens, composer, palette, event state | IPC + UX |
+| Backend/core | Session, policy, tools, storage | Domain contracts |
+| Providers | Adapters, streaming, model metadata | Secret store + provider interface |
+| Security | Path/process, credentials, approvals | Threat model |
+| QA/release | Automated tests, packages, regression | Continuous integration |
+
+## 4. Delivery cadence
+
+- Keep main branch buildable.
+- Use small independently reviewable changes.
+- Use short-lived feature branches if workstreams run in parallel.
+- Require formatting, lint, type-check, tests and review before merge.
+- Do not batch the whole frontend/backend into one enormous change.
+- Add `CHANGELOG.md` when user-visible releases begin.
+
+## 5. Definition of Ready
+
+A work item is ready when it has a requirement ID, user outcome, affected UI/API state, happy/error paths, security implications, persistence/cancellation requirements, tests, dependencies and acceptance evidence.
+
+## 6. Definition of Done
+
+- Implementation matches approved contract.
+- Rust and TypeScript types are synchronised.
+- Backend permission checks exist.
+- Success, loading, empty, error and cancellation states are handled.
+- Tests pass.
+- No secret/sensitive workspace content is logged.
+- Keyboard and resize checks pass.
+- Docs/ADRs updated.
+- Change reviewed and scoped.
+
+## 7. Release gates
+
+| Gate | Evidence |
+|---|---|
+| G0 Baseline safe | Existing app builds/tests; worktree audit complete. |
+| G1 Design approved | Requirements, flows, threat model, IPC approved. |
+| G2 Foundation ready | CI green; app boots; secure capability baseline. |
+| G3 First useful workflow | Open project → configure provider → send/stream. |
+| G4 Coding workflow | Plan/Build, context, tools, diff and approval work. |
+| G5 Release candidate | P0, security, accessibility, resize and packaging pass. |
+| G6 Public release | Installer, checksums, release notes and known issues ready. |

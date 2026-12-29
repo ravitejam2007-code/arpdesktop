@@ -1,0 +1,40 @@
+{
+  "project": "ARPCODE Desktop",
+  "prepared": "2026-12-25",
+  "status": "Proposed baseline; validate against current repository before implementation",
+  "documents": [
+    "README.md",
+    "docs/00-project-charter.md",
+    "docs/01-product-requirements.md",
+    "docs/02-ux-ui-specification.md",
+    "docs/03-sdlc-roadmap.md",
+    "docs/04-system-architecture.md",
+    "docs/05-frontend-plan.md",
+    "docs/06-backend-plan.md",
+    "docs/07-ai-provider-agent-runtime.md",
+    "docs/08-workspace-tools-git.md",
+    "docs/09-data-storage.md",
+    "docs/10-security-privacy.md",
+    "docs/11-ipc-contracts.md",
+    "docs/12-testing-qa.md",
+    "docs/13-release-maintenance.md",
+    "docs/14-implementation-backlog.md",
+    "docs/15-risk-register.md",
+    "docs/16-architecture-decisions.md",
+    "docs/17-technical-references.md",
+    "docs/adr/ADR-template.md"
+  ],
+  "technical_references": [
+    "https://v2.tauri.app/concept/architecture/",
+    "https://v2.tauri.app/develop/calling-rust/",
+    "https://v2.tauri.app/security/",
+    "https://v2.tauri.app/security/capabilities/",
+    "https://v2.tauri.app/security/permissions/",
+    "https://react.dev/",
+    "https://vite.dev/guide/",
+    "https://developer.samsung.com/one-ui/index.html",
+    "https://developer.samsung.com/one-ui/layout/basic.html",
+    "https://developer.samsung.com/one-ui/accessibility/layout-and-typo.html",
+    "https://www.sqlite.org/fileformat.html"
+  ]
+}
