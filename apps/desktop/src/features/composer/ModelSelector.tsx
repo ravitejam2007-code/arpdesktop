@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconCheck, IconChevronDown, IconRefresh, IconSearch } from "../../components/ui/Icons";
+import { usePopoverPosition } from "../../hooks/usePopoverPosition";
 import type { ModelInfo, ProviderCatalogueResponse, ProviderId } from "../../types/ipc";
 import { formatContextWindow } from "../providers/providerStatusMeta";
 
@@ -13,6 +14,7 @@ interface ModelSelectorProps {
   loading?: boolean;
   refreshing?: boolean;
   disabled?: boolean;
+  openSignal?: number;
   onSelectModel: (nextModelId: string) => void;
   onRefreshModels: () => void;
   onOpenSettings: () => void;
@@ -28,23 +30,57 @@ export function ModelSelector({
   loading = false,
   refreshing = false,
   disabled = false,
+  openSignal = 0,
   onSelectModel,
   onRefreshModels,
   onOpenSettings,
 }: ModelSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const lastOpenSignalRef = useRef(openSignal);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (openSignal > 0 && openSignal !== lastOpenSignalRef.current) {
+      lastOpenSignalRef.current = openSignal;
+      if (!disabled) {
+        setQuery("");
+        setOpen(true);
+      }
+    }
+  }, [openSignal, disabled]);
+
+  const { placement, style } = usePopoverPosition({
+    open,
+    triggerRef,
+    popoverRef,
+    preferredHeight: 360,
+    preferredWidth: 340,
+  });
 
   useEffect(() => {
     if (!open) return;
 
     searchInputRef.current?.focus();
 
+    const getOptions = (): HTMLButtonElement[] => {
+      if (!popoverRef.current) return [];
+      return Array.from(
+        popoverRef.current.querySelectorAll<HTMLButtonElement>('[role="option"]')
+      ).filter((el) => !el.disabled);
+    };
+
     const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     };
@@ -54,6 +90,29 @@ export function ModelSelector({
         event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const options = getOptions();
+        if (options.length === 0) return;
+        const active = document.activeElement as HTMLElement | null;
+        if (active === searchInputRef.current && event.key === "ArrowDown") {
+          event.preventDefault();
+          options[0]?.focus();
+          return;
+        }
+        const idx = options.indexOf(active as HTMLButtonElement);
+        if (idx >= 0) {
+          event.preventDefault();
+          if (event.key === "ArrowDown") {
+            options[(idx + 1) % options.length]?.focus();
+          } else if (idx === 0) {
+            searchInputRef.current?.focus();
+          } else {
+            options[idx - 1]?.focus();
+          }
+        }
       }
     };
 
@@ -138,70 +197,79 @@ export function ModelSelector({
 
       {open && (
         <div
-          className="arp-menu-popover arp-model-popover"
+          ref={popoverRef}
+          className={`arp-menu-popover arp-model-popover arp-popover--${placement}`}
+          data-placement={placement}
           role="dialog"
           aria-label="Select AI model"
+          style={style}
         >
-          <div className="arp-model-search-row">
-            <div className="arp-search-box">
-              <IconSearch className="arp-icon arp-icon--sm arp-search-icon" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                className="arp-search-input"
-                aria-label="Search models"
-                placeholder="Search models..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
+          <div className="arp-popover-header">
+            <div className="arp-model-search-row">
+              <div className="arp-search-box">
+                <IconSearch className="arp-icon arp-icon--sm arp-search-icon" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  className="arp-search-input"
+                  aria-label="Search models"
+                  placeholder="Search models..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
 
-            <button
-              type="button"
-              className="arp-mini-btn"
-              disabled={refreshing || !canRefresh}
-              title={
-                canRefresh
-                  ? "Refresh models from provider endpoint"
-                  : "Save an API key in Provider Settings to refresh live models"
-              }
-              onClick={onRefreshModels}
-            >
-              <IconRefresh />
-              <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
-            </button>
-          </div>
-
-          <div className="arp-model-meta-banner">
-            <span>
-              Source:{" "}
-              <strong>
-                {catalogueMeta?.cache_source === "live_refreshed"
-                  ? "Live + Curated"
-                  : catalogueMeta?.cache_source === "cached"
-                    ? "Cached"
-                    : "Curated baseline"}
-              </strong>
-            </span>
-            {!canRefresh && (
               <button
                 type="button"
-                className="arp-inline-link-btn"
-                onClick={() => {
-                  setOpen(false);
-                  onOpenSettings();
-                }}
+                className="arp-mini-btn"
+                disabled={refreshing || !canRefresh}
+                title={
+                  canRefresh
+                    ? "Refresh models from provider endpoint"
+                    : "Save an API key in Provider Settings to refresh live models"
+                }
+                onClick={onRefreshModels}
               >
-                Add API key for live discovery
+                <IconRefresh />
+                <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
               </button>
+            </div>
+
+            <div className="arp-model-meta-banner">
+              <span>
+                Source:{" "}
+                <strong>
+                  {catalogueMeta?.cache_source === "live_refreshed"
+                    ? "Live + Curated"
+                    : catalogueMeta?.cache_source === "cached"
+                      ? "Cached"
+                      : "Curated baseline"}
+                </strong>
+              </span>
+              {!canRefresh && (
+                <button
+                  type="button"
+                  className="arp-inline-link-btn"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenSettings();
+                  }}
+                >
+                  Add API key for live discovery
+                </button>
+              )}
+            </div>
+
+            {catalogueMeta?.discovery_note && (
+              <div className="arp-model-note">{catalogueMeta.discovery_note}</div>
             )}
           </div>
 
-          {catalogueMeta?.discovery_note && (
-            <div className="arp-model-note">{catalogueMeta.discovery_note}</div>
-          )}
-
-          <div className="arp-model-list" role="listbox" aria-label="Available models">
+          <div
+            className="arp-model-list arp-popover-scroll"
+            role="listbox"
+            aria-label="Available models"
+          >
             {loading ? (
               <div className="arp-empty-state">Loading cached models...</div>
             ) : filtered.length === 0 ? (

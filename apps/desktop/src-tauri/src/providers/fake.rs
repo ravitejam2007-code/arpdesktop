@@ -70,17 +70,59 @@ impl FakeProvider {
         }
     }
 
-    fn pop_or_default(&self, prompt: &str) -> FakeScenario {
+    fn pop_or_default(&self, request: &ProviderRequest) -> FakeScenario {
         if let Ok(mut queue) = self.scenarios.lock() {
             if let Some(next) = queue.pop_front() {
                 return next;
             }
         }
-        FakeScenario::Normal {
-            text: format!("FakeProvider deterministic response for: {prompt}"),
+        if request
+            .system_prompt
+            .as_deref()
+            .unwrap_or("")
+            .contains("ARPCODE_COMPACTION_TASK")
+        {
+            let msg_count = request.messages.len();
+            let chunks = vec![
+                "### Offline Test Summary (`FakeProvider`)\n\n".to_string(),
+                format!("- **Messages Covered:** {msg_count}\n"),
+                "- **Objectives & Context:** Deterministic offline summary preserving conversation state.\n".to_string(),
+                "- **Decisions & Constraints:** Original transcript retained in SQLite (`session_summaries`).\n".to_string(),
+                "- **Next Steps:** Continue with follow-up prompts using compacted context.\n".to_string(),
+            ];
+            return FakeScenario::StreamingChunks {
+                chunks,
+                chunk_delay_ms: 40,
+                usage: UsageStats {
+                    input_tokens: 42,
+                    output_tokens: 38,
+                    is_estimated: false,
+                },
+            };
+        }
+        let preview: String = request.prompt.trim().chars().take(120).collect();
+        let chunks = vec![
+            "**Offline Test Output (`FakeProvider`)**\n\n".to_string(),
+            format!("Received your prompt: _{preview}_\n\n"),
+            "Here is a deterministic streaming response demonstrating Markdown rendering "
+                .to_string(),
+            "and syntax-highlighted code blocks without contacting any external AI API.\n\n"
+                .to_string(),
+            "### Sample Code\n\n".to_string(),
+            "```rust\n".to_string(),
+            "pub fn greet(name: &str) -> String {\n".to_string(),
+            "    format!(\"Hello, {name} from ARPCODE!\")\n".to_string(),
+            "}\n".to_string(),
+            "```\n\n".to_string(),
+            "> **Note:** Connect a BYOK provider in **Provider Settings** ".to_string(),
+            "to send requests to a live cloud model.\n".to_string(),
+        ];
+        FakeScenario::StreamingChunks {
+            chunks,
+            chunk_delay_ms: 45,
             usage: UsageStats {
-                input_tokens: 18,
-                output_tokens: 24,
+                input_tokens: 24,
+                output_tokens: 68,
                 is_estimated: false,
             },
         }
@@ -137,7 +179,7 @@ impl ChatProvider for FakeProvider {
         _secret: Option<&SecretString>,
         cancel: CancellationToken,
     ) -> Result<mpsc::Receiver<Result<ProviderStreamEvent, AppError>>, AppError> {
-        let scenario = self.pop_or_default(&request.prompt);
+        let scenario = self.pop_or_default(&request);
         let (tx, rx) = mpsc::channel(32);
 
         tokio::spawn(async move {

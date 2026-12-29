@@ -1,0 +1,18 @@
+{
+  "project_id": "proj-001",
+  "query": "main",
+  "items": [
+    {
+      "project_id": "proj-001",
+      "relative_path": "src/main.ts",
+      "display_name": "main.ts",
+      "kind": "file",
+      "size_bytes": 128,
+      "classification": "type_script",
+      "sensitive_blocked": false,
+      "block_reason": null,
+      "score": 800
+    }
+  ],
+  "truncated": false
+}

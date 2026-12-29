@@ -273,6 +273,371 @@ export interface ProviderCatalogueResponse {
 }
 
 export const FOUNDATION_EVENT_CHANNEL = "arpcode://foundation-event" as const;
+export const SESSION_EVENT_CHANNEL = "arpcode://session-event" as const;
+
+export type MessagePart = {
+  kind: "text";
+  text: string;
+};
+
+export interface MessageRecord {
+  id: string;
+  session_id: string;
+  turn_id: string | null;
+  role: "user" | "assistant" | "system";
+  sequence: number;
+  parts: MessagePart[];
+  occurred_at: string;
+}
+
+export interface TurnRecord {
+  id: string;
+  session_id: string;
+  mode: AgentMode;
+  provider_id: ProviderId;
+  model_id: string;
+  status: TurnStatus;
+  started_at: string;
+  ended_at: string | null;
+  cancel_reason: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  usage_is_estimated: boolean;
+  error_code: string | null;
+}
+
+export interface SessionSummary {
+  id: string;
+  project_id: string;
+  project_name: string;
+  title: string;
+  mode: AgentMode;
+  provider_id: ProviderId;
+  model_id: string;
+  status: SessionStatus;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SessionSummaryRecord {
+  id: string;
+  session_id: string;
+  source_turn_id: string | null;
+  summary_text: string;
+  covered_until_sequence: number;
+  provider_id: ProviderId | null;
+  model_id: string | null;
+  created_at: string;
+}
+
+export interface SessionSnapshot {
+  session: SessionSummary;
+  messages: MessageRecord[];
+  turns: TurnRecord[];
+  latest_summary: SessionSummaryRecord | null;
+}
+
+export interface SessionListResponse {
+  sessions: SessionSummary[];
+}
+
+export interface SessionDeleteResponse {
+  session_id: string;
+  deleted: boolean;
+}
+
+export interface SendMessageResponse {
+  session: SessionSummary;
+  user_message: MessageRecord;
+  assistant_message_id: string;
+  turn: TurnRecord;
+  accepted_at: string;
+  duplicate_suppressed: boolean;
+}
+
+export interface CancelTurnResponse {
+  session_id: string;
+  turn_id: string;
+  status: TurnStatus;
+  accepted: boolean;
+}
+
+export type StopReason = "end_turn" | "tool_use" | "max_tokens" | "cancelled";
+
+export interface SessionStatusChangedPayload {
+  status: SessionStatus;
+  mode: AgentMode;
+}
+
+export interface TurnStartedPayload {
+  turn_id: string;
+  mode: AgentMode;
+  provider_id: ProviderId;
+  model_id: string;
+  assistant_message_id: string;
+}
+
+export interface AssistantDeltaPayload {
+  message_id: string;
+  text: string;
+}
+
+export interface AssistantCompletedPayload {
+  message_id: string;
+  text: string;
+  stop_reason: StopReason;
+}
+
+export interface UsageUpdatedPayload {
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  is_estimated: boolean;
+}
+
+export interface TurnCompletedPayload {
+  turn_id: string;
+  message_id: string;
+  stop_reason: StopReason;
+  duration_ms: number;
+  usage: UsageUpdatedPayload | null;
+}
+
+export interface TurnCancelledPayload {
+  turn_id: string;
+  message_id: string;
+  partial_text: string;
+  reason: string;
+  duration_ms: number;
+}
+
+export interface TurnInterruptedPayload {
+  turn_id: string;
+  message_id: string;
+  partial_text: string;
+  reason: string;
+}
+
+export interface TurnFailedPayload {
+  turn_id: string;
+  message_id: string;
+  error: ErrorEnvelope;
+  partial_text: string;
+  duration_ms: number;
+}
+
+export interface SessionCompactedPayload {
+  summary: SessionSummaryRecord;
+  usage: UsageUpdatedPayload | null;
+}
+
+export interface SessionCompactResponse {
+  summary: SessionSummaryRecord;
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    is_estimated: boolean;
+  } | null;
+  message_count_preserved: number;
+}
+
+export type GitDiffChangeType = "modified" | "added" | "deleted" | "renamed" | "binary";
+export type GitDiffLineKind = "context" | "add" | "del";
+
+export interface GitDiffLine {
+  kind: GitDiffLineKind;
+  old_line: number | null;
+  new_line: number | null;
+  text: string;
+}
+
+export interface GitDiffHunk {
+  header: string;
+  lines: GitDiffLine[];
+}
+
+export interface GitDiffFile {
+  relative_path: string;
+  old_path: string | null;
+  change_type: GitDiffChangeType;
+  staged: boolean;
+  is_binary: boolean;
+  additions: number;
+  deletions: number;
+  hunks: GitDiffHunk[];
+  truncated: boolean;
+}
+
+export interface GitDiffResponse {
+  project_id: string;
+  availability: GitAvailability;
+  branch: string | null;
+  is_clean: boolean;
+  files: GitDiffFile[];
+  excluded_sensitive_files: string[];
+  total_additions: number;
+  total_deletions: number;
+  truncated: boolean;
+  error_message: string | null;
+}
+
+export type SessionEventEnvelope =
+  | EventEnvelope<"session.status_changed", SessionStatusChangedPayload>
+  | EventEnvelope<"session.compacted", SessionCompactedPayload>
+  | EventEnvelope<"turn.started", TurnStartedPayload>
+  | EventEnvelope<"assistant.delta", AssistantDeltaPayload>
+  | EventEnvelope<"assistant.completed", AssistantCompletedPayload>
+  | EventEnvelope<"usage.updated", UsageUpdatedPayload>
+  | EventEnvelope<"turn.completed", TurnCompletedPayload>
+  | EventEnvelope<"turn.cancelled", TurnCancelledPayload>
+  | EventEnvelope<"turn.interrupted", TurnInterruptedPayload>
+  | EventEnvelope<"turn.failed", TurnFailedPayload>;
+
+export type ContextEntryKind = "file" | "folder";
+
+export type FileClassification =
+  | "type_script"
+  | "tsx"
+  | "java_script"
+  | "jsx"
+  | "rust"
+  | "python"
+  | "java"
+  | "c"
+  | "cpp"
+  | "c_sharp"
+  | "html"
+  | "css"
+  | "json"
+  | "yaml"
+  | "toml"
+  | "markdown"
+  | "sql"
+  | "shell"
+  | "plain_text"
+  | "binary"
+  | "unsupported";
+
+export interface ContextSearchItem {
+  project_id: string;
+  relative_path: string;
+  display_name: string;
+  kind: ContextEntryKind;
+  size_bytes: number | null;
+  classification: FileClassification | null;
+  sensitive_blocked: boolean;
+  block_reason: string | null;
+  score: number;
+}
+
+export interface ContextSearchResponse {
+  project_id: string;
+  query: string;
+  items: ContextSearchItem[];
+  truncated: boolean;
+}
+
+export interface ContextAttachmentInput {
+  project_id: string;
+  relative_path: string;
+  kind: ContextEntryKind;
+  start_line?: number;
+  end_line?: number;
+  expected_hash?: string;
+}
+
+export interface ResolvedContextFile {
+  project_id: string;
+  relative_path: string;
+  source_ref: string;
+  classification: FileClassification;
+  size_bytes: number;
+  estimated_tokens: number;
+  content_hash: string;
+  truncated: boolean;
+  stale_since_preview: boolean;
+  warning: string | null;
+}
+
+export interface ExcludedContextItem {
+  relative_path: string;
+  reason: string;
+}
+
+export interface ContextBudgetSummary {
+  model_context_window: number;
+  context_window_is_known: boolean;
+  reserved_output_tokens: number;
+  available_input_tokens: number;
+  system_and_history_tokens_est: number;
+  context_tokens_est: number;
+  total_estimated_tokens: number;
+  total_context_bytes: number;
+  max_context_bytes: number;
+  max_context_files: number;
+  exceeds_budget: boolean;
+  is_estimated: boolean;
+}
+
+export interface ContextPreviewResponse {
+  project_id: string;
+  included_files: ResolvedContextFile[];
+  excluded_items: ExcludedContextItem[];
+  warnings: string[];
+  budget: ContextBudgetSummary;
+}
+
+export interface DirectoryEntry {
+  relative_path: string;
+  display_name: string;
+  kind: ContextEntryKind;
+  size_bytes: number | null;
+  modified_at: string | null;
+  classification: FileClassification | null;
+  ignored: boolean;
+  sensitive_blocked: boolean;
+  block_reason: string | null;
+}
+
+export interface DirectoryListingResponse {
+  project_id: string;
+  relative_path: string;
+  entries: DirectoryEntry[];
+  truncated: boolean;
+}
+
+export interface FileReadResponse {
+  project_id: string;
+  relative_path: string;
+  classification: FileClassification;
+  content: string;
+  content_hash: string;
+  size_bytes: number;
+  total_lines: number;
+  start_line: number;
+  end_line: number;
+  truncated: boolean;
+  warning: string | null;
+}
+
+export interface ContentSearchMatch {
+  relative_path: string;
+  line_number: number;
+  line_excerpt: string;
+  match_start: number;
+  match_end: number;
+}
+
+export interface ContentSearchResponse {
+  project_id: string;
+  query: string;
+  matches: ContentSearchMatch[];
+  files_scanned: number;
+  bytes_scanned: number;
+  truncated: boolean;
+  timed_out: boolean;
+}
 
 /** Planned 29 v1 commands (`docs/11-ipc-contracts.md`). Not registered until their vertical slice lands. */
 export const PLANNED_IPC_COMMANDS = [

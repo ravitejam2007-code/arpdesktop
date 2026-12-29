@@ -65,6 +65,7 @@ dependencies = [
  "dunce",
  "futures-util",
  "keyring",
+ "regex",
  "reqwest",
  "rusqlite",
  "serde",
@@ -81,6 +82,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "walkdir",
  "zeroize",
 ]
 

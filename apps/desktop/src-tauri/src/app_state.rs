@@ -2,6 +2,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::events::SequenceGenerator;
 use crate::providers::{FakeProvider, ProviderManager};
+use crate::runtime::TurnManager;
+use crate::sessions::SessionService;
 use crate::storage::{DbVerificationSummary, StorageService};
 use crate::workspace::ProjectService;
 
@@ -12,19 +14,25 @@ pub struct AppState {
     pub db_summary: DbVerificationSummary,
     pub projects: ProjectService,
     pub providers: ProviderManager,
+    pub sessions: SessionService,
+    pub turns: TurnManager,
     pub fake_provider: FakeProvider,
     pub seq: SequenceGenerator,
     pub shutdown_token: CancellationToken,
 }
 
 impl AppState {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         app_version: impl Into<String>,
         storage: StorageService,
         db_summary: DbVerificationSummary,
         projects: ProjectService,
         providers: ProviderManager,
+        sessions: SessionService,
+        turns: TurnManager,
         fake_provider: FakeProvider,
+        shutdown_token: CancellationToken,
     ) -> Self {
         Self {
             app_version: app_version.into(),
@@ -32,9 +40,11 @@ impl AppState {
             db_summary,
             projects,
             providers,
+            sessions,
+            turns,
             fake_provider,
             seq: SequenceGenerator::default(),
-            shutdown_token: CancellationToken::new(),
+            shutdown_token,
         }
     }
 
@@ -43,6 +53,7 @@ impl AppState {
             return;
         }
         self.shutdown_token.cancel();
+        self.turns.cancel_all_active_turns();
         if let Err(err) = self.storage.checkpoint_wal() {
             tracing::warn!(error_code = ?err.code, "WAL checkpoint on shutdown returned warning");
         } else {

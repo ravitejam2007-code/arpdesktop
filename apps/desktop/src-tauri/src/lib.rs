@@ -1,12 +1,15 @@
 pub mod app_state;
 pub mod commands;
+pub mod context;
 pub mod credentials;
 pub mod domain;
 pub mod errors;
 pub mod events;
 pub mod git;
 pub mod providers;
+pub mod runtime;
 pub mod security;
+pub mod sessions;
 pub mod storage;
 pub mod workspace;
 
@@ -14,19 +17,31 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{Manager, RunEvent};
+use tokio_util::sync::CancellationToken;
 
 use app_state::AppState;
+#[cfg(debug_assertions)]
+use credentials::InMemoryCredentialStore;
 use credentials::WindowsCredentialStore;
 use providers::transport::ProviderHttpClient;
 use providers::{
     AnthropicProvider, ChatProvider, FakeProvider, GeminiProvider, OpenAIProvider,
     OpenRouterProvider, ProviderManager,
 };
+use runtime::TurnManager;
 use security::init_redacted_logging;
+use sessions::SessionService;
 use storage::StorageService;
 use workspace::ProjectService;
 
 fn resolve_db_path(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    #[cfg(debug_assertions)]
+    if let Ok(custom) = std::env::var("ARPCODE_TEST_DB_PATH") {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            return Ok(PathBuf::from(trimmed));
+        }
+    }
     let app_data_dir = app.path().app_data_dir()?;
     Ok(app_data_dir.join("arpcode.db"))
 }
@@ -47,6 +62,14 @@ pub fn run() {
             let http =
                 ProviderHttpClient::new().map_err(|e| std::io::Error::other(e.to_string()))?;
             let fake_provider = FakeProvider::new();
+            #[cfg(debug_assertions)]
+            let cred_store: Arc<dyn credentials::CredentialStore> =
+                if std::env::var("ARPCODE_TEST_IN_MEMORY_CREDS").as_deref() == Ok("1") {
+                    Arc::new(InMemoryCredentialStore::default())
+                } else {
+                    Arc::new(WindowsCredentialStore::default())
+                };
+            #[cfg(not(debug_assertions))]
             let cred_store: Arc<dyn credentials::CredentialStore> =
                 Arc::new(WindowsCredentialStore::default());
             let adapters: Vec<Arc<dyn ChatProvider>> = vec![
@@ -58,6 +81,15 @@ pub fn run() {
             ];
             let providers = ProviderManager::new(storage.clone(), cred_store, adapters)
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
+
+            let shutdown_token = CancellationToken::new();
+            let sessions = SessionService::new(storage.clone());
+            let turns = TurnManager::new(
+                sessions.clone(),
+                providers.clone(),
+                projects.clone(),
+                shutdown_token.child_token(),
+            );
 
             tracing::info!(
                 migration_version = db_summary.migration_version,
@@ -74,7 +106,10 @@ pub fn run() {
                 db_summary,
                 projects,
                 providers,
+                sessions,
+                turns,
                 fake_provider,
+                shutdown_token,
             ));
             Ok(())
         })
@@ -92,6 +127,23 @@ pub fn run() {
             commands::provider::provider_list_models,
             commands::provider::settings_get,
             commands::provider::settings_update,
+            commands::session::session_create,
+            commands::session::session_list,
+            commands::session::session_get,
+            commands::session::session_rename,
+            commands::session::session_delete,
+            commands::session::session_set_mode,
+            commands::session::session_set_model,
+            commands::session::session_send_message,
+            commands::session::session_cancel_turn,
+            commands::session::session_compact,
+            commands::session::session_compact_cancel,
+            commands::context::context_search,
+            commands::context::context_resolve,
+            commands::context::workspace_list_dir,
+            commands::context::workspace_read_file,
+            commands::context::workspace_search_content,
+            commands::diff::diff_get,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ARPCODE Tauri application");

@@ -1,21 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
+import contextResolveFixture from "../../../../fixtures/contracts/context_resolve.json";
+import contextSearchFixture from "../../../../fixtures/contracts/context_search.json";
+import diffGetFixture from "../../../../fixtures/contracts/diff_get.json";
 import domainEnumsFixture from "../../../../fixtures/contracts/domain_enums.json";
 import errorEnvelopeFixture from "../../../../fixtures/contracts/error_envelope.json";
 import eventEnvelopeFixture from "../../../../fixtures/contracts/event_envelope.json";
 import projectOpenFixture from "../../../../fixtures/contracts/project_open.json";
 import providerListFixture from "../../../../fixtures/contracts/provider_list.json";
 import providerModelsFixture from "../../../../fixtures/contracts/provider_models.json";
+import sessionCompactFixture from "../../../../fixtures/contracts/session_compact.json";
+import sessionSnapshotFixture from "../../../../fixtures/contracts/session_snapshot.json";
 import { isErrorEnvelope, isValidEventEnvelope, subscribeFoundationEvents } from "./client";
 import {
   FOUNDATION_EVENT_CHANNEL,
   PLANNED_EVENT_KINDS,
   PLANNED_IPC_COMMANDS,
+  SESSION_EVENT_CHANNEL,
   type AgentMode,
+  type ContextPreviewResponse,
+  type ContextSearchResponse,
+  type GitDiffResponse,
   type PatchStatus,
   type ProjectOpenResponse,
   type ProviderCatalogueResponse,
   type ProviderId,
   type ProviderSelectionResponse,
+  type SessionCompactResponse,
+  type SessionSnapshot,
   type SessionStatus,
   type TurnStatus,
 } from "../types/ipc";
@@ -98,6 +109,28 @@ describe("IPC Contract Alignment & Golden Fixtures", () => {
       providerModelsFixture as ProviderCatalogueResponse;
     expect(typedModels.provider_id).toBe("openrouter");
     expect(typedModels.models[0]?.discovery_source).toBe("hybrid");
+
+    const typedSnapshot: SessionSnapshot = sessionSnapshotFixture as SessionSnapshot;
+    expect(typedSnapshot.session.id).toBe("sess-001");
+    expect(typedSnapshot.messages).toHaveLength(2);
+    expect(typedSnapshot.turns[0]?.status).toBe("completed");
+    expect(SESSION_EVENT_CHANNEL).toBe("arpcode://session-event");
+
+    const typedCtxSearch: ContextSearchResponse = contextSearchFixture as ContextSearchResponse;
+    expect(typedCtxSearch.items[0]?.relative_path).toBe("src/main.ts");
+
+    const typedCtxResolve: ContextPreviewResponse = contextResolveFixture as ContextPreviewResponse;
+    expect(typedCtxResolve.included_files[0]?.estimated_tokens).toBe(43);
+    expect(typedCtxResolve.excluded_items[0]?.relative_path).toBe(".env");
+    expect(typedCtxResolve.budget.is_estimated).toBe(true);
+
+    const typedDiff: GitDiffResponse = diffGetFixture as GitDiffResponse;
+    expect(typedDiff.excluded_sensitive_files).toEqual([".env"]);
+    expect(typedDiff.files[0]?.hunks[0]?.lines).toHaveLength(4);
+
+    const typedCompact: SessionCompactResponse = sessionCompactFixture as SessionCompactResponse;
+    expect(typedCompact.summary.covered_until_sequence).toBe(4);
+    expect(typedCompact.message_count_preserved).toBe(4);
   });
 
   it("deduplicates repeated event_id deliveries and cleans up listener", async () => {

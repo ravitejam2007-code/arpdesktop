@@ -69,29 +69,29 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 5 — Session and streaming (SESS)
 
-- [ ] SESS-001 Implement project/session/message/turn/summary storage.
-- [ ] SESS-002 Implement session create/list/load/rename/delete.
-- [ ] SESS-003 Build conversation header and bounded/auto-scroll message list.
-- [ ] SESS-004 Implement provider streaming parser.
-- [ ] SESS-005 Emit ordered assistant delta events.
-- [ ] SESS-006 Implement React event reducer aligned to `22` IPC events.
-- [ ] SESS-007 Build persistent composer.
-- [ ] SESS-008 Implement cancel/stop/interrupted state.
-- [ ] SESS-009 Implement session restoration after restart.
+- [x] SESS-001 Implement project/session/message/turn/summary storage. *(Completed 2026-12-29: `SessionService` in `apps/desktop/src-tauri/src/sessions/mod.rs` using `0001_initial.sql` `sessions`, `turns`, `messages`, `session_summaries` with atomic `BEGIN IMMEDIATE` transactions, `derive_session_title`, and zero-secret persistence.)*
+- [x] SESS-002 Implement session create/list/load/rename/delete. *(Completed 2026-12-29: `session_create`, `session_list`, `session_get`, `session_rename`, `session_delete`, `session_set_mode`, `session_set_model` registered and verified with `SessionHistory` drawer + confirmed delete leaving project files untouched.)*
+- [x] SESS-003 Build conversation header and bounded/auto-scroll message list. *(Completed 2026-12-29: `ConversationHeader`, `ConversationTimeline` with `Return to latest` auto-scroll pause/resume, `UserMessage`, `AssistantMessage`, secure `MarkdownRenderer` with `react-markdown`/`remark-gfm`/`rehype-highlight`/`lowlight`, and `CodeBlock` with exact raw copy.)*
+- [x] SESS-004 Implement provider streaming parser. *(Completed 2026-12-29: `TurnManager` in `apps/desktop/src-tauri/src/runtime/mod.rs` connected to `ProviderManager::resolve_for_turn` consuming normalized `ProviderStreamEvent` streams across `FakeProvider` and all 4 cloud adapters.)*
+- [x] SESS-005 Emit ordered assistant delta events. *(Completed 2026-12-29: `arpcode://session-event` emitting `EventEnvelope` with monotonic per-turn `sequence` for `session.status_changed`, `turn.started`, `assistant.delta`, `assistant.completed`, `usage.updated`, `turn.completed`, `turn.cancelled`, `turn.interrupted`, `turn.failed`.)*
+- [x] SESS-006 Implement React event reducer aligned to `22` IPC events. *(Completed 2026-12-29: `sessionReducer.ts` + `useSessionState.ts` implementing Slice 4 event subset with session isolation, `event_id` deduplication, early pre-IPC event buffering, terminal turn immunity, and `session_get` snapshot refresh on sequence gaps.)*
+- [x] SESS-007 Build persistent composer. *(Completed 2026-12-29: shared `PromptComposer` reused across Home and Conversation with `SendStopButton`, `ModeSegmentedControl`, collision-aware `ProviderSelector`/`ModelSelector`, and `WorkspaceMetadataBar`.)*
+- [x] SESS-008 Implement cancel/stop/interrupted state. *(Completed 2026-12-29: `session_cancel_turn`, `CancellationToken` stream abort, partial content preservation, `TurnStatus::Cancelled` / `Interrupted` persistence, and `Esc` / Stop button UX.)*
+- [x] SESS-009 Implement session restoration after restart. *(Completed 2026-12-29: `StorageService::recover_orphaned_turns` + `SessionService` reload verified in unit tests and live desktop restart E2E via `arpcode-desktop.exe`.)*
 
-**Gate F:** open project → select provider → send → stream → restart → reopen/rename/delete session works.
+**Gate F:** open project → select provider → send → stream → restart → reopen/rename/delete session works. *(Verified 2026-12-29 offline via `FakeProvider`, unit/integration suites, and live `arpcode-desktop.exe` CDP/UIA E2E; `PROV-005`/`PROV-007` live cloud API smoke tests remain open under Gate E.)*
 
 ## Phase 6 — Context and command palette (CTX)
 
-- [ ] CTX-001 Implement bounded file list/read/search.
-- [ ] CTX-002 Add path/symlink/junction controls and security tests.
-- [ ] CTX-003 Build `@` context palette.
-- [ ] CTX-004 Build slash command palette.
-- [ ] CTX-005 Implement `/plan`, `/build`, `/model`, `/diff`, `/compact` (all P0).
-- [ ] CTX-006 Add shortcuts/WebView2 collision/focus/IME tests.
-- [ ] CTX-007 Implement P0 `/compact` non-destructive summary without deleting transcript.
+- [x] CTX-001 Implement bounded file list/read/search. *(Completed 2026-12-29: `DirectoryExplorer`, `FileReader`, `FileClassifier`, `FileSearchService`, `ContentSearchService`, and `IgnorePolicy` in `apps/desktop/src-tauri/src/context/` with `256 KiB` file cap, `16 MiB` search scan cap, `200` match cap, `4s` timeout, and `CancellationToken`.)*
+- [x] CTX-002 Add path/symlink/junction controls and security tests. *(Completed 2026-12-29: `WorkspacePathPolicy` component-aware containment, traversal/UNC/drive/ADS/reserved-name rejection, `SensitiveFilePolicy` taking precedence over `.gitignore` negations; sandboxed Windows `mklink /J` `#[ignore]` test requires host privilege.)*
+- [x] CTX-003 Build `@` context palette. *(Completed 2026-12-29: `ContextPicker`, `ContextChipsBar`, `ContextPreviewDialog`, `useContextState`, `ContextEngine`, `ContextBudgetManager`, and `TurnManager` untrusted `<workspace_context>` integration verified in Vitest, Rust, and desktop CDP E2E.)*
+- [x] CTX-004 Build slash command palette. *(Completed 2026-12-29: `CommandPalette` (`Ctrl+K`) with `Slash Commands (/)` & `Project Context (@)` tabs, deterministic ranking in `commandRegistry.ts`, availability disabled reasons, focus restoration, and `SlashCommandPopover` `/` suggestions in `PromptComposer`.)*
+- [x] CTX-005 Implement `/plan`, `/build`, `/model`, `/diff`, `/compact` (all P0). *(Completed 2026-12-29: `/plan`/`/build` via `session_set_mode`, `/model` opening live `ModelSelector`, `/diff` via bounded read-only `diff_get` + `GitDiffDialog` excluding sensitive files, and `/compact` via `session_compact` + `CompactionDialog`.)*
+- [x] CTX-006 Add shortcuts/WebView2 collision/focus/IME tests. *(Completed 2026-12-29: Vitest `CommandPalette.test.tsx`, `HomeScreen.test.tsx`, and live desktop CDP E2E across `Ctrl+K`, `Ctrl+M`, `Ctrl+L`, `Enter`, `Escape`, and `960x600` compact viewport.)*
+- [x] CTX-007 Implement P0 `/compact` non-destructive summary without deleting transcript. *(Completed 2026-12-29: `TurnManager::compact_session` + `SessionService::save_compaction_summary` (`session_summaries` table) + `session.compacted` event + `TurnManager` summary context reconstruction + `FakeProvider` fixture; original `messages`/`turns` preserved.)*
 
-**Gate G:** context and commands work without workspace boundary bypass.
+**Gate G (Conditionally Verified — 2026-12-29):** context and commands work offline and in desktop CDP E2E without workspace boundary bypass. *(Host-privileged `cargo test --offline -- --ignored` NTFS junction / Credential Manager tests and live cloud `/compact` verification remain pending host execution / user API keys.)*
 
 ## Phase 7 — Build tools and review (BUILD)
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { IconCheck, IconChevronDown, IconKey, IconSettings } from "../../components/ui/Icons";
+import { usePopoverPosition } from "../../hooks/usePopoverPosition";
 import type { ProviderConfigSummary, ProviderId } from "../../types/ipc";
 import { getConnectionMeta } from "../providers/providerStatusMeta";
 
@@ -31,12 +32,37 @@ export function ProviderSelector({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const { placement, style } = usePopoverPosition({
+    open,
+    triggerRef,
+    popoverRef,
+    preferredHeight: 340,
+    minWidth: 280,
+    preferredWidth: 310,
+  });
 
   useEffect(() => {
     if (!open) return;
 
+    const getMenuItems = (): HTMLButtonElement[] => {
+      if (!popoverRef.current) return [];
+      return Array.from(
+        popoverRef.current.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitemradio"], [role="menuitem"]'
+        )
+      ).filter((el) => !el.disabled);
+    };
+
     const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     };
@@ -46,6 +72,28 @@ export function ProviderSelector({
         event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        const items = getMenuItems();
+        if (items.length === 0) return;
+        event.preventDefault();
+        const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+        let nextIndex = 0;
+        if (event.key === "ArrowDown") {
+          nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length;
+        } else if (event.key === "ArrowUp") {
+          nextIndex = activeIndex <= 0 ? items.length - 1 : activeIndex - 1;
+        } else if (event.key === "End") {
+          nextIndex = items.length - 1;
+        }
+        items[nextIndex]?.focus();
       }
     };
 
@@ -119,37 +167,45 @@ export function ProviderSelector({
 
       {open && (
         <div
-          className="arp-menu-popover arp-provider-popover"
+          ref={popoverRef}
+          className={`arp-menu-popover arp-provider-popover arp-popover--${placement}`}
+          data-placement={placement}
           role="menu"
           aria-label="Select AI provider"
+          style={style}
         >
-          <div className="arp-menu-heading">BYOK Cloud Providers</div>
-          {productionProviders.map(renderItem)}
+          <div className="arp-popover-scroll">
+            <div className="arp-menu-heading">BYOK Cloud Providers</div>
+            {productionProviders.map(renderItem)}
 
-          {testProviders.length > 0 && (
-            <>
-              <div className="arp-menu-divider" role="separator" />
-              <div className="arp-menu-heading">Offline Development &amp; Testing</div>
-              {testProviders.map(renderItem)}
-            </>
-          )}
+            {testProviders.length > 0 && (
+              <>
+                <div className="arp-menu-divider" role="separator" />
+                <div className="arp-menu-heading">Offline Development &amp; Testing</div>
+                {testProviders.map(renderItem)}
+              </>
+            )}
+          </div>
 
-          <div className="arp-menu-divider" role="separator" />
-          <button
-            type="button"
-            role="menuitem"
-            className="arp-menu-item arp-menu-item--action"
-            onClick={() => {
-              setOpen(false);
-              onOpenSettings(selectedProvider);
-            }}
-          >
-            <span className="arp-provider-item-main">
-              <IconKey />
-              <span>Configure API keys &amp; settings…</span>
-            </span>
-            <IconSettings className="arp-icon arp-icon--sm" />
-          </button>
+          <div className="arp-popover-footer">
+            <div className="arp-menu-divider" role="separator" />
+            <button
+              type="button"
+              role="menuitem"
+              className="arp-menu-item arp-menu-item--action"
+              onClick={() => {
+                setOpen(false);
+                onOpenSettings(selectedProvider);
+                triggerRef.current?.focus();
+              }}
+            >
+              <span className="arp-provider-item-main">
+                <IconKey />
+                <span>Configure API keys &amp; settings…</span>
+              </span>
+              <IconSettings className="arp-icon arp-icon--sm" />
+            </button>
+          </div>
         </div>
       )}
     </div>

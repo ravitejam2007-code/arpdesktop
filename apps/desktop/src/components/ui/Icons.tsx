@@ -268,3 +268,129 @@ export function IconCheck({ className = "arp-icon arp-icon--sm" }: IconProps) {
     </svg>
   );
 }
+
+export function IconStop({ className = "arp-icon" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="3.5" width="9" height="9" rx="1.8" />
+    </svg>
+  );
+}
+
+export function IconCopy({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="5.5"
+        y="5.5"
+        width="7.5"
+        height="7.5"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+      <path
+        d="M3 10.5V4a1.5 1.5 0 0 1 1.5-1.5H11"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IconHistory({ className = "arp-icon" }: IconProps) {
+  return (
+    <svg
+      width="15"
+      height="15"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 4.25h11M2.5 8h11M2.5 11.75h7"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IconTrash({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 4.5h10M6 4.5V3.25A1.25 1.25 0 0 1 7.25 2h1.5A1.25 1.25 0 0 1 10 3.25V4.5M4.5 4.5l.6 8.2a1.25 1.25 0 0 0 1.25 1.15h3.3a1.25 1.25 0 0 0 1.25-1.15l.6-8.2"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconEdit({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M11.2 2.8a1.4 1.4 0 0 1 2 2L5.6 12.4 2.5 13.5l1.1-3.1 7.6-7.6Z"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconArrowDown({ className = "arp-icon arp-icon--sm" }: IconProps) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      className={className}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M8 3.25v9.5M4.5 9.25 8 12.75l3.5-3.5"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

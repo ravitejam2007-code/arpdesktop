@@ -1,0 +1,38 @@
+{
+  "project_id": "proj-001",
+  "included_files": [
+    {
+      "project_id": "proj-001",
+      "relative_path": "src/main.ts",
+      "source_ref": "src/main.ts",
+      "classification": "type_script",
+      "size_bytes": 128,
+      "estimated_tokens": 43,
+      "content_hash": "abc123",
+      "truncated": false,
+      "stale_since_preview": false,
+      "warning": null
+    }
+  ],
+  "excluded_items": [
+    {
+      "relative_path": ".env",
+      "reason": "Excluded by sensitive-file policy (.env*)."
+    }
+  ],
+  "warnings": [],
+  "budget": {
+    "model_context_window": 32768,
+    "context_window_is_known": true,
+    "reserved_output_tokens": 1024,
+    "available_input_tokens": 31744,
+    "system_and_history_tokens_est": 120,
+    "context_tokens_est": 43,
+    "total_estimated_tokens": 163,
+    "total_context_bytes": 128,
+    "max_context_bytes": 524288,
+    "max_context_files": 20,
+    "exceeds_budget": false,
+    "is_estimated": true
+  }
+}

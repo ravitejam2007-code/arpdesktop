@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026 (Slice 3 Gate E Partial Implementation/Verification: 29 December 2026)  
-**Status:** Stage 0–4 Slice 2 committed locally on `main` (`9838511`, `d96ddad`, `98b04ab`, `17dca5e`, `a7129f5`); Stage 4 Slice 3 AI Provider Management & BYOK Integration (`PROV-001`–`PROV-008` code + offline/mock-HTTP/Windows Credential Manager/desktop UI verification) complete — **Gate E partially completed** (live cloud API smoke verification pending user-supplied keys and explicit authorization; awaiting user review and commit approval).
+**Prepared:** 25 December 2026 (Slice 5 Context Intelligence Verification: 29 December 2026)  
+**Status:** Stage 0–4 Slice 3 committed locally on `main` (`9838511`, `d96ddad`, `98b04ab`, `17dca5e`, `a7129f5`, `d6b428b`); Slice 4 (Gate F) and Slice 5 Workspace Context & File Intelligence (`CTX-001`–`CTX-003`) implemented and verified offline via `FakeProvider`, unit/integration suites, and desktop CDP E2E (uncommitted in working tree pending host commit). Gate E live cloud API smoke tests (`PROV-005`/`PROV-007`) remain open pending user-supplied API keys and explicit authorization.
 
 ## Purpose
 

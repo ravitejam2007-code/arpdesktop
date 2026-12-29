@@ -24,3 +24,28 @@ export {
   testProviderConnection,
   updateAppSettings,
 } from "./provider";
+
+export {
+  contextResolve,
+  contextSearch,
+  workspaceListDir,
+  workspaceReadFile,
+  workspaceSearchContent,
+} from "./context";
+
+export { diffGet } from "./diff";
+
+export {
+  sessionCancelTurn,
+  sessionCompact,
+  sessionCompactCancel,
+  sessionCreate,
+  sessionDelete,
+  sessionGet,
+  sessionList,
+  sessionRename,
+  sessionSendMessage,
+  sessionSetMode,
+  sessionSetModel,
+  subscribeSessionEvents,
+} from "./session";

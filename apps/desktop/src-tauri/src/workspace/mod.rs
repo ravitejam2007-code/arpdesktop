@@ -259,6 +259,28 @@ impl ProjectService {
         Ok(status)
     }
 
+    pub fn resolve_project_root_by_id(
+        &self,
+        project_id: &str,
+    ) -> Result<(String, PathBuf), AppError> {
+        let trimmed = project_id.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::invalid_input("project_id must not be empty"));
+        }
+        let project = self
+            .storage
+            .with_connection(|conn| query_project_by_id(conn, trimmed))?
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::NotFound,
+                    format!("Project '{trimmed}' was not found"),
+                    false,
+                )
+            })?;
+        let canonical = validate_and_canonicalize_dir(&project.canonical_path)?;
+        Ok((project.id, canonical))
+    }
+
     pub fn list_recent_projects(&self) -> Result<Vec<ProjectSummary>, AppError> {
         self.storage.with_connection(|conn| {
             let mut stmt = conn

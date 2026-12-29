@@ -1,0 +1,53 @@
+{
+  "session": {
+    "id": "sess-001",
+    "project_id": "proj-001",
+    "project_name": "ARPCODE",
+    "title": "Explain Rust ownership",
+    "mode": "plan",
+    "provider_id": "fake",
+    "model_id": "fake-deterministic-v1",
+    "status": "ready",
+    "message_count": 2,
+    "created_at": "2026-12-29T08:00:00Z",
+    "updated_at": "2026-12-29T08:00:02Z"
+  },
+  "messages": [
+    {
+      "id": "msg-user-1",
+      "session_id": "sess-001",
+      "turn_id": "turn-001",
+      "role": "user",
+      "sequence": 0,
+      "parts": [{ "kind": "text", "text": "Explain Rust ownership" }],
+      "occurred_at": "2026-12-29T08:00:00Z"
+    },
+    {
+      "id": "msg-asst-1",
+      "session_id": "sess-001",
+      "turn_id": "turn-001",
+      "role": "assistant",
+      "sequence": 1,
+      "parts": [{ "kind": "text", "text": "Ownership ensures memory safety." }],
+      "occurred_at": "2026-12-29T08:00:01Z"
+    }
+  ],
+  "turns": [
+    {
+      "id": "turn-001",
+      "session_id": "sess-001",
+      "mode": "plan",
+      "provider_id": "fake",
+      "model_id": "fake-deterministic-v1",
+      "status": "completed",
+      "started_at": "2026-12-29T08:00:00Z",
+      "ended_at": "2026-12-29T08:00:02Z",
+      "cancel_reason": null,
+      "input_tokens": 24,
+      "output_tokens": 68,
+      "usage_is_estimated": false,
+      "error_code": null
+    }
+  ],
+  "latest_summary": null
+}

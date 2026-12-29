@@ -18,6 +18,7 @@ async-trait = "0.1"
 dunce = "1"
 futures-util = "0.3"
 keyring = { version = "3", features = ["windows-native"] }
+regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "charset", "http2", "system-proxy"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -32,6 +33,7 @@ tokio-util = "0.7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
 uuid = { version = "1", features = ["v4"] }
+walkdir = "2"
 zeroize = "1"
 
 [dev-dependencies]

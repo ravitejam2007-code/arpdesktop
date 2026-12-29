@@ -787,7 +787,6 @@ impl ProviderManager {
     }
 
     /// Resolves stored credential for backend agent runtime calls; never exposes key to IPC.
-    #[allow(dead_code)]
     pub fn load_credential_internal(
         &self,
         provider_id: ProviderId,
@@ -797,6 +796,63 @@ impl ProviderManager {
         }
         let account = credential_account_key(provider_id)?;
         self.credentials.load(&account)
+    }
+
+    /// Validates provider, model, and credential availability for a turn, returning the
+    /// adapter handle, transient secret (if required), and verified catalogue metadata.
+    #[allow(clippy::type_complexity)]
+    pub fn resolve_for_turn(
+        &self,
+        provider_id: ProviderId,
+        model_id: &str,
+    ) -> Result<(Arc<dyn ChatProvider>, Option<SecretString>, ModelInfo), AppError> {
+        let valid_model_id = validate_non_empty_trimmed("model_id", model_id, 256)?;
+        let adapter = self.adapter_for(provider_id)?;
+        let model_info = self.lookup_model_metadata(provider_id, &valid_model_id)?;
+        let caps = adapter.capabilities();
+
+        let secret = if caps.requires_credential {
+            let loaded = self.load_credential_internal(provider_id)?;
+            if loaded.is_none() {
+                return Err(AppError::new(
+                    ErrorCode::MissingCredential,
+                    format!(
+                        "No API key configured for {}. Open Provider Settings to add your key.",
+                        adapter.display_name()
+                    ),
+                    false,
+                ));
+            }
+            loaded
+        } else {
+            None
+        };
+
+        Ok((adapter, secret, model_info))
+    }
+
+    /// Looks up a model from the SQLite cache or curated baseline; rejects unknown empty IDs
+    /// and returns a conservative fallback `ModelInfo` if a custom live model ID is already cached.
+    pub fn lookup_model_metadata(
+        &self,
+        provider_id: ProviderId,
+        model_id: &str,
+    ) -> Result<ModelInfo, AppError> {
+        let valid_id = validate_non_empty_trimmed("model_id", model_id, 256)?;
+        let (cached, _) = self.read_cached_models(provider_id)?;
+        if let Some(found) = cached.into_iter().find(|m| m.model_id == valid_id) {
+            return Ok(found);
+        }
+
+        let curated = curated_models_for_provider(provider_id);
+        if let Some(found) = curated.into_iter().find(|m| m.model_id == valid_id) {
+            return Ok(found);
+        }
+
+        Err(AppError::invalid_input(format!(
+            "Model '{valid_id}' is not in the catalogue for provider '{}'. Refresh models or choose an available model.",
+            provider_id.as_str()
+        )))
     }
 }
 

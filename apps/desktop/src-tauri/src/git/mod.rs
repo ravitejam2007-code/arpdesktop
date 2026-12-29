@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::context::SensitiveFilePolicy;
 use crate::errors::{AppError, ErrorCode};
 
 const GIT_TIMEOUT_MS: u64 = 5_000;
@@ -31,6 +32,69 @@ pub struct GitStatusSummary {
     pub untracked_count: usize,
     pub conflicted_count: usize,
     pub changed_count: usize,
+    pub error_message: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GitDiffChangeType {
+    Modified,
+    Added,
+    Deleted,
+    Renamed,
+    Binary,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GitDiffLineKind {
+    Context,
+    Add,
+    Del,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct GitDiffLine {
+    pub kind: GitDiffLineKind,
+    pub old_line: Option<u32>,
+    pub new_line: Option<u32>,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct GitDiffHunk {
+    pub header: String,
+    pub lines: Vec<GitDiffLine>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct GitDiffFile {
+    pub relative_path: String,
+    pub old_path: Option<String>,
+    pub change_type: GitDiffChangeType,
+    pub staged: bool,
+    pub is_binary: bool,
+    pub additions: u32,
+    pub deletions: u32,
+    pub hunks: Vec<GitDiffHunk>,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct GitDiffResponse {
+    pub project_id: String,
+    pub availability: GitAvailability,
+    pub branch: Option<String>,
+    pub is_clean: bool,
+    pub files: Vec<GitDiffFile>,
+    pub excluded_sensitive_files: Vec<String>,
+    pub total_additions: u32,
+    pub total_deletions: u32,
+    pub truncated: bool,
     pub error_message: Option<String>,
 }
 
@@ -157,6 +221,284 @@ impl GitService {
             error_message: None,
         }
     }
+
+    /// Reads bounded staged & unstaged Git diffs without executing external diff programs or
+    /// exposing sensitive files (`.env`, private keys, credentials).
+    pub fn inspect_diff(project_id: &str, workspace_root: &Path) -> GitDiffResponse {
+        let status = Self::inspect(workspace_root);
+        if status.availability != GitAvailability::Repository {
+            return GitDiffResponse {
+                project_id: project_id.to_string(),
+                availability: status.availability,
+                branch: status.branch,
+                is_clean: true,
+                files: Vec::new(),
+                excluded_sensitive_files: Vec::new(),
+                total_additions: 0,
+                total_deletions: 0,
+                truncated: false,
+                error_message: status.error_message,
+            };
+        }
+
+        let mut files = Vec::new();
+        let mut excluded_sensitive_files = Vec::new();
+        let mut truncated = false;
+
+        for (staged, args) in [
+            (
+                false,
+                [
+                    "diff",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--no-color",
+                    "-M",
+                    "--unified=3",
+                ]
+                .as_slice(),
+            ),
+            (
+                true,
+                [
+                    "diff",
+                    "--cached",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--no-color",
+                    "-M",
+                    "--unified=3",
+                ]
+                .as_slice(),
+            ),
+        ] {
+            match run_git_command("git", Some(workspace_root), args) {
+                Ok(out) if out.success => {
+                    if out.stdout.len() >= MAX_GIT_OUTPUT_BYTES {
+                        truncated = true;
+                    }
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    let (parsed_files, excluded) = parse_unified_diff(&text, staged);
+                    files.extend(parsed_files);
+                    for ex in excluded {
+                        if !excluded_sensitive_files.contains(&ex) {
+                            excluded_sensitive_files.push(ex);
+                        }
+                    }
+                }
+                Ok(out) => {
+                    let msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                    return GitDiffResponse {
+                        project_id: project_id.to_string(),
+                        availability: GitAvailability::Repository,
+                        branch: status.branch,
+                        is_clean: false,
+                        files: Vec::new(),
+                        excluded_sensitive_files,
+                        total_additions: 0,
+                        total_deletions: 0,
+                        truncated: false,
+                        error_message: Some(if msg.is_empty() {
+                            "Failed to read Git diff.".to_string()
+                        } else {
+                            msg
+                        }),
+                    };
+                }
+                Err(err) => {
+                    return GitDiffResponse {
+                        project_id: project_id.to_string(),
+                        availability: GitAvailability::Repository,
+                        branch: status.branch,
+                        is_clean: false,
+                        files: Vec::new(),
+                        excluded_sensitive_files,
+                        total_additions: 0,
+                        total_deletions: 0,
+                        truncated: false,
+                        error_message: Some(err.to_string()),
+                    };
+                }
+            }
+        }
+
+        let total_additions = files.iter().map(|f| f.additions).sum();
+        let total_deletions = files.iter().map(|f| f.deletions).sum();
+        let is_clean = files.is_empty() && excluded_sensitive_files.is_empty();
+
+        GitDiffResponse {
+            project_id: project_id.to_string(),
+            availability: GitAvailability::Repository,
+            branch: status.branch,
+            is_clean,
+            files,
+            excluded_sensitive_files,
+            total_additions,
+            total_deletions,
+            truncated,
+            error_message: None,
+        }
+    }
+}
+
+fn parse_unified_diff(raw: &str, staged: bool) -> (Vec<GitDiffFile>, Vec<String>) {
+    let mut files = Vec::new();
+    let mut excluded = Vec::new();
+    let sections: Vec<&str> = raw
+        .split("diff --git ")
+        .filter(|s| !s.trim().is_empty())
+        .collect();
+
+    for section in sections {
+        let mut lines = section.lines();
+        let Some(first_line) = lines.next() else {
+            continue;
+        };
+        let (mut old_p, mut new_p) = parse_diff_git_header_paths(first_line);
+        let mut change_type = GitDiffChangeType::Modified;
+        let mut is_binary = false;
+        let mut hunks: Vec<GitDiffHunk> = Vec::new();
+        let mut cur_hunk: Option<GitDiffHunk> = None;
+        let mut old_line: u32 = 0;
+        let mut new_line: u32 = 0;
+        let mut additions: u32 = 0;
+        let mut deletions: u32 = 0;
+        let mut file_truncated = false;
+        let mut raw_body_sample = String::new();
+
+        for line in lines {
+            if let Some(rest) = line.strip_prefix("rename from ") {
+                old_p = Some(rest.trim().to_string());
+                change_type = GitDiffChangeType::Renamed;
+            } else if let Some(rest) = line.strip_prefix("rename to ") {
+                new_p = rest.trim().to_string();
+                change_type = GitDiffChangeType::Renamed;
+            } else if line.starts_with("new file mode ") {
+                change_type = GitDiffChangeType::Added;
+            } else if line.starts_with("deleted file mode ") {
+                change_type = GitDiffChangeType::Deleted;
+            } else if line.starts_with("Binary files ") || line == "GIT binary patch" {
+                is_binary = true;
+                change_type = GitDiffChangeType::Binary;
+            } else if line.starts_with("@@ ") {
+                if let Some(prev) = cur_hunk.take() {
+                    hunks.push(prev);
+                }
+                let (o_start, n_start) = parse_hunk_starts(line);
+                old_line = o_start;
+                new_line = n_start;
+                cur_hunk = Some(GitDiffHunk {
+                    header: line.to_string(),
+                    lines: Vec::new(),
+                });
+            } else if let Some(ref mut hunk) = cur_hunk {
+                if hunk.lines.len() >= 500 {
+                    file_truncated = true;
+                    continue;
+                }
+                if let Some(added) = line.strip_prefix('+') {
+                    additions += 1;
+                    raw_body_sample.push_str(added);
+                    raw_body_sample.push('\n');
+                    hunk.lines.push(GitDiffLine {
+                        kind: GitDiffLineKind::Add,
+                        old_line: None,
+                        new_line: Some(new_line),
+                        text: added.to_string(),
+                    });
+                    new_line += 1;
+                } else if let Some(deleted) = line.strip_prefix('-') {
+                    deletions += 1;
+                    raw_body_sample.push_str(deleted);
+                    raw_body_sample.push('\n');
+                    hunk.lines.push(GitDiffLine {
+                        kind: GitDiffLineKind::Del,
+                        old_line: Some(old_line),
+                        new_line: None,
+                        text: deleted.to_string(),
+                    });
+                    old_line += 1;
+                } else if let Some(ctx) = line.strip_prefix(' ') {
+                    hunk.lines.push(GitDiffLine {
+                        kind: GitDiffLineKind::Context,
+                        old_line: Some(old_line),
+                        new_line: Some(new_line),
+                        text: ctx.to_string(),
+                    });
+                    old_line += 1;
+                    new_line += 1;
+                }
+            }
+        }
+        if let Some(last) = cur_hunk.take() {
+            hunks.push(last);
+        }
+
+        // Enforce sensitive-file policy on BOTH new path and old renamed path + diff content
+        let new_blocked = SensitiveFilePolicy::check_relative_path(&new_p).is_some();
+        let old_blocked = old_p
+            .as_deref()
+            .and_then(SensitiveFilePolicy::check_relative_path)
+            .is_some();
+        let content_blocked = SensitiveFilePolicy::check_content_sample(&raw_body_sample).is_some();
+
+        if new_blocked || old_blocked || content_blocked {
+            excluded.push(new_p);
+            continue;
+        }
+
+        files.push(GitDiffFile {
+            relative_path: new_p,
+            old_path: old_p,
+            change_type,
+            staged,
+            is_binary,
+            additions,
+            deletions,
+            hunks,
+            truncated: file_truncated,
+        });
+    }
+
+    (files, excluded)
+}
+
+fn parse_diff_git_header_paths(header: &str) -> (Option<String>, String) {
+    // Format: a/path/to/file b/path/to/file
+    if let Some((left, right)) = header.split_once(" b/") {
+        let old_clean = left.strip_prefix("a/").unwrap_or(left).trim().to_string();
+        let new_clean = right.trim().to_string();
+        let old_opt = if old_clean == new_clean {
+            None
+        } else {
+            Some(old_clean)
+        };
+        (old_opt, new_clean)
+    } else {
+        (None, header.trim().to_string())
+    }
+}
+
+fn parse_hunk_starts(header: &str) -> (u32, u32) {
+    // @@ -10,4 +12,6 @@
+    let inner = header
+        .strip_prefix("@@ ")
+        .and_then(|s| s.split(" @@").next())
+        .unwrap_or("");
+    let mut parts = inner.split_whitespace();
+    let old_part = parts.next().unwrap_or("-1").trim_start_matches('-');
+    let new_part = parts.next().unwrap_or("+1").trim_start_matches('+');
+    let old_start = old_part
+        .split(',')
+        .next()
+        .and_then(|n| n.parse::<u32>().ok())
+        .unwrap_or(1);
+    let new_start = new_part
+        .split(',')
+        .next()
+        .and_then(|n| n.parse::<u32>().ok())
+        .unwrap_or(1);
+    (old_start, new_start)
 }
 
 fn unavailable_with_message(msg: impl Into<String>) -> GitStatusSummary {
@@ -454,5 +796,46 @@ mod tests {
         assert_eq!(detached.availability, GitAvailability::Repository);
         assert!(detached.is_detached);
         assert!(detached.branch.is_some());
+    }
+
+    #[test]
+    fn inspects_staged_unstaged_and_excludes_sensitive_diffs() {
+        let dir = tempdir().expect("temp dir");
+        let repo = dir.path();
+
+        git_setup(repo, &["init"]);
+        git_setup(repo, &["config", "user.email", "arpcode@example.com"]);
+        git_setup(repo, &["config", "user.name", "ARPCODE"]);
+
+        std::fs::write(repo.join("app.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(repo.join(".env"), "API_KEY=initial\n").unwrap();
+        git_setup(repo, &["add", "."]);
+        git_setup(repo, &["commit", "-m", "init"]);
+
+        let clean = GitService::inspect_diff("p1", repo);
+        assert!(clean.is_clean);
+        assert!(clean.files.is_empty());
+
+        std::fs::write(
+            repo.join("app.rs"),
+            "fn main() {\n    println!(\"hi\");\n}\n",
+        )
+        .unwrap();
+        std::fs::write(repo.join(".env"), "API_KEY=changed_secret\n").unwrap();
+        std::fs::write(repo.join("added.txt"), "new file\n").unwrap();
+        git_setup(repo, &["add", "added.txt"]);
+
+        let diff = GitService::inspect_diff("p1", repo);
+        assert!(!diff.is_clean);
+        assert!(diff
+            .files
+            .iter()
+            .any(|f| f.relative_path == "app.rs" && !f.staged));
+        assert!(diff
+            .files
+            .iter()
+            .any(|f| f.relative_path == "added.txt" && f.staged));
+        assert!(!diff.files.iter().any(|f| f.relative_path == ".env"));
+        assert!(diff.excluded_sensitive_files.contains(&".env".to_string()));
     }
 }
