@@ -884,3 +884,172 @@ fn load_command_by_id(
         ended_at: row.8,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{AgentMode, ProviderId};
+    use crate::sessions::SessionService;
+    use crate::storage::StorageService;
+    use tempfile::TempDir;
+
+    #[test]
+    fn stage5_command_policy_blocks_indirect_git_and_python_abuse() {
+        let tmp = TempDir::new().unwrap();
+        let root = std::fs::canonicalize(tmp.path()).unwrap();
+
+        assert!(CommandValidator::validate_and_resolve(
+            &root,
+            "git",
+            &["diff".into(), "--ext-diff".into()],
+            None,
+            None,
+        )
+        .is_err());
+        assert!(CommandValidator::validate_and_resolve(
+            &root,
+            "git",
+            &["--exec-path=C:\\evil".into(), "status".into()],
+            None,
+            None,
+        )
+        .is_err());
+        assert!(CommandValidator::validate_and_resolve(
+            &root,
+            "python",
+            &["-c".into(), "print(1)".into()],
+            None,
+            None,
+        )
+        .is_err());
+        assert!(CommandValidator::validate_and_resolve(
+            &root,
+            "node",
+            &["-e".into(), "process.exit(0)".into()],
+            None,
+            None,
+        )
+        .is_err());
+        assert!(CommandValidator::validate_and_resolve(
+            &root,
+            "powershell",
+            &["-Command".into(), "echo hi".into()],
+            None,
+            None,
+        )
+        .is_err());
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn stage5_nested_process_tree_termination_on_cancel_and_timeout() {
+        let tmp = TempDir::new().unwrap();
+        let ws = tmp.path().join("ws");
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(
+            ws.join("package.json"),
+            r#"{"name":"job-tree-test","version":"1.0.0"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            ws.join("spawn_tree.js"),
+            r#"
+const { spawn } = require('child_process');
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+console.log('GRANDCHILD_PID=' + child.pid);
+setInterval(() => {}, 1000);
+"#,
+        )
+        .unwrap();
+        let root = std::fs::canonicalize(&ws).unwrap();
+
+        let db_path = tmp.path().join("test.sqlite3");
+        let (storage, _) = StorageService::open_and_initialize(&db_path).unwrap();
+        let projects = crate::workspace::ProjectService::new(storage.clone()).unwrap();
+        let proj = projects.open_project(&root.to_string_lossy()).unwrap();
+        let sessions = SessionService::new(storage.clone());
+        let sess = sessions
+            .create_session(
+                &proj.project.id,
+                AgentMode::Build,
+                ProviderId::Fake,
+                "fake-deterministic-v1",
+                Some("Tree Test"),
+            )
+            .unwrap();
+        let turn_id = "turn-tree-1";
+        let now = crate::events::now_rfc3339();
+        storage
+            .with_connection(|conn| {
+                conn.execute(
+                    "INSERT INTO turns (id, session_id, mode, provider_id, model_id, status, started_at, ended_at, cancel_reason, input_tokens, output_tokens, usage_is_estimated, error_code)
+                     VALUES (?1, ?2, 'build', 'fake', 'fake-deterministic-v1', 'completed', ?3, ?3, NULL, 0, 0, 0, NULL)",
+                    params![turn_id, sess.session.id, now],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let pm = Arc::new(ProcessManager::default());
+        let rec = ProcessManager::propose_command(
+            &storage,
+            &proj.project.id,
+            &sess.session.id,
+            turn_id,
+            &root,
+            AgentMode::Build,
+            "node",
+            &["spawn_tree.js".into()],
+            None,
+            Some(15_000),
+        )
+        .unwrap();
+        let app = rec.approval.clone().unwrap();
+
+        let pm_cancel = pm.clone();
+        let run_id = rec.tool_run_id.clone();
+        let grandchild_pid = Arc::new(std::sync::Mutex::new(None::<u32>));
+        let pid_slot = grandchild_pid.clone();
+        let shutdown = CancellationToken::new();
+
+        let exec_handle = tokio::spawn(async move {
+            pm.resolve_and_execute(
+                &storage,
+                &app.id,
+                &app.action_hash,
+                ApprovalDecision::Approve,
+                AgentMode::Build,
+                &proj.project.id,
+                &root,
+                &shutdown,
+                move |_stream, chunk, _trunc, _elapsed| {
+                    if let Some(rest) = chunk.strip_prefix("GRANDCHILD_PID=") {
+                        if let Ok(pid) = rest.trim().parse::<u32>() {
+                            *pid_slot.lock().unwrap() = Some(pid);
+                            let _ = pm_cancel.cancel_command(&run_id);
+                        }
+                    }
+                },
+            )
+            .await
+        });
+
+        let outcome = exec_handle.await.unwrap().unwrap();
+        assert_eq!(outcome.status, ToolStatus::Cancelled);
+
+        let pid = grandchild_pid
+            .lock()
+            .unwrap()
+            .expect("expected grandchild PID");
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        let check = Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+            .output()
+            .unwrap();
+        let out_str = String::from_utf8_lossy(&check.stdout);
+        assert!(
+            !out_str.contains(&pid.to_string()),
+            "Grandchild PID {pid} should be terminated by Windows Job Object, got: {out_str}"
+        );
+    }
+}

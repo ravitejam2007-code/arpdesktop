@@ -134,6 +134,7 @@ function upsertTurn(turns: TurnRecord[], incoming: TurnRecord): TurnRecord[] {
 }
 
 const POST_TURN_ACTION_EVENTS = new Set<string>([
+  "approval.required",
   "approval.resolved",
   "tool.started",
   "tool.progress",

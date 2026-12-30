@@ -111,13 +111,13 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 8 — Hardening and release (REL)
 
-- [ ] REL-001 Complete functional/regression suites.
-- [ ] REL-002 Complete adversarial security suite.
-- [ ] REL-003 Complete reference visual/resize regression.
-- [ ] REL-004 Complete accessibility audit.
-- [ ] REL-005 Measure performance baseline.
-- [ ] REL-006 Complete Windows installer/upgrade/uninstall smoke test.
-- [ ] REL-007 Test other OSs before claiming support.
+- [x] REL-001 Complete functional/regression suites. *(Stage 5 verified 2026-12-30: `35/35` Vitest, `52/52` Rust offline, `3/3` host `--ignored`, 27-step live desktop CDP E2E.)*
+- [x] REL-002 Complete adversarial security suite. *(Stage 5 verified 2026-12-30: `SECURITY_AUDIT_REPORT.md`, Windows Job Object grandchild termination, Git/Python/Node/FS path containment, `cargo audit` 0 & `npm audit --omit=dev` 0.)*
+- [x] REL-003 Complete reference visual/resize regression. *(Stage 5 verified 2026-12-30: `1920x1080`, `1366x768`, `1100x750`, `960x600`, `640x520` zero overflow; visual alignment across Slices 2–8.)*
+- [ ] REL-004 Complete accessibility audit. *(Keyboard/ARIA/focus verified; formal Narrator/NVDA & hardware DPI `125%`–`200%` pass open.)*
+- [x] REL-005 Measure performance baseline. *(Stage 5 verified 2026-12-30: `PERFORMANCE_BENCHMARK_REPORT.md` — `568 ms` cold start, `37 MB` idle RAM, `11 ms` file search.)*
+- [ ] REL-006 Complete Windows installer/upgrade/uninstall smoke test. *(Scheduled for Stage 6.)*
+- [ ] REL-007 Test other OSs before claiming support. *(Windows-first v1; macOS/Linux deferred.)*
 - [ ] REL-008 Write provider/data privacy disclosure.
 - [ ] REL-009 Prepare release checklist, changelog and known issues.
 

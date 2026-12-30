@@ -175,6 +175,20 @@ impl CommandValidator {
                         false,
                     ));
                 }
+                if args.iter().any(|a| {
+                    let l = a.to_ascii_lowercase();
+                    l == "-c"
+                        || l.starts_with("--exec-path")
+                        || l == "--ext-diff"
+                        || l.starts_with("--upload-pack")
+                        || l.starts_with("--receive-pack")
+                }) {
+                    return Err(AppError::new(
+                        ErrorCode::PermissionDenied,
+                        "Git external helper/config override flags are prohibited.",
+                        false,
+                    ));
+                }
             }
             "node" => {
                 if args
