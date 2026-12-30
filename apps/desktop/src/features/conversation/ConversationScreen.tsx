@@ -3,6 +3,7 @@ import { useContextState } from "../../state/useContextState";
 import type { TurnRuntimeMeta } from "../../state/sessionReducer";
 import type {
   AgentMode,
+  CommandExecutionRecord,
   ContextAttachmentInput,
   ErrorEnvelope,
   GitStatusSummary,
@@ -35,7 +36,9 @@ interface ConversationScreenProps {
   turnMeta: Record<string, TurnRuntimeMeta>;
   toolRuns?: ToolRunRecord[];
   patches?: PatchRecord[];
+  commands?: CommandExecutionRecord[];
   resolvingPatch?: boolean;
+  resolvingCommand?: boolean;
   streamingMessageId: string | null;
   isStreaming: boolean;
   isCancelling: boolean;
@@ -70,10 +73,14 @@ interface ConversationScreenProps {
   onGoHome: () => void;
   onOpenCommandPalette?: () => void;
   onOpenPatchHistory?: () => void;
+  onOpenCommandHistory?: () => void;
   onExecuteSlashCommand?: (commandId: SlashCommandId) => void;
   onApprovePatch?: (approvalId: string, actionHash: string) => void;
   onRejectPatch?: (patchId: string, approvalId?: string, actionHash?: string) => void;
   onRequestRevertPatch?: (patchId: string) => void;
+  onApproveCommand?: (approvalId: string, actionHash: string) => void;
+  onRejectCommand?: (approvalId: string, actionHash: string) => void;
+  onCancelCommand?: (toolRunId: string) => void;
   modelOpenSignal?: number;
   commandFeedback?: string | null;
   onClearCommandFeedback?: () => void;
@@ -90,7 +97,9 @@ export function ConversationScreen({
   turnMeta,
   toolRuns = [],
   patches = [],
+  commands = [],
   resolvingPatch = false,
+  resolvingCommand = false,
   streamingMessageId,
   isStreaming,
   isCancelling,
@@ -125,10 +134,14 @@ export function ConversationScreen({
   onGoHome,
   onOpenCommandPalette,
   onOpenPatchHistory,
+  onOpenCommandHistory,
   onExecuteSlashCommand,
   onApprovePatch,
   onRejectPatch,
   onRequestRevertPatch,
+  onApproveCommand,
+  onRejectCommand,
+  onCancelCommand,
   modelOpenSignal = 0,
   commandFeedback = null,
   onClearCommandFeedback,
@@ -240,6 +253,8 @@ export function ConversationScreen({
         {...(onOpenCommandPalette ? { onOpenCommandPalette } : {})}
         patchCount={patches.length}
         {...(onOpenPatchHistory ? { onOpenPatchHistory } : {})}
+        commandCount={commands.length}
+        {...(onOpenCommandHistory ? { onOpenCommandHistory } : {})}
         onGoHome={onGoHome}
       />
 
@@ -252,10 +267,15 @@ export function ConversationScreen({
         mode={session.mode}
         toolRuns={toolRuns}
         patches={patches}
+        commands={commands}
         resolvingPatch={resolvingPatch}
+        resolvingCommand={resolvingCommand}
         {...(onApprovePatch ? { onApprovePatch } : {})}
         {...(onRejectPatch ? { onRejectPatch } : {})}
         {...(onRequestRevertPatch ? { onRequestRevertPatch } : {})}
+        {...(onApproveCommand ? { onApproveCommand } : {})}
+        {...(onRejectCommand ? { onRejectCommand } : {})}
+        {...(onCancelCommand ? { onCancelCommand } : {})}
         loading={loadingSnapshot}
       />
 

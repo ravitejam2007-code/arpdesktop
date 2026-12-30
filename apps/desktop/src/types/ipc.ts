@@ -587,6 +587,65 @@ export interface PatchOutcomePayload {
   reason: string | null;
 }
 
+export interface CommandRequestMetadata {
+  project_id: string;
+  tool_run_id: string;
+  executable: string;
+  resolved_executable: string;
+  args: string[];
+  cwd: string;
+  relative_cwd: string;
+  timeout_ms: number;
+}
+
+export interface CommandExecutionRecord {
+  tool_run_id: string;
+  turn_id: string;
+  session_id: string;
+  command: CommandRequestMetadata;
+  approval: ApprovalRecord | null;
+  status: ToolStatus;
+  exit_code: number | null;
+  stdout_excerpt: string;
+  stderr_excerpt: string;
+  output_truncated: boolean;
+  duration_ms: number | null;
+  error_code: string | null;
+  started_at: string;
+  ended_at: string | null;
+}
+
+export interface ToolProgressPayload {
+  tool_run_id: string;
+  stream: "stdout" | "stderr";
+  chunk: string;
+  truncated: boolean;
+  elapsed_ms: number;
+}
+
+export interface CommandProposedPayload {
+  command: CommandExecutionRecord;
+}
+
+export type AnyApprovalRequiredPayload =
+  | ApprovalRequiredPayload
+  | {
+      approval_id: string;
+      action_hash: string;
+      kind: "run_command";
+      tool_run_id: string;
+      command: CommandExecutionRecord;
+    };
+
+export type AnyApprovalResolvedPayload =
+  | ApprovalResolvedPayload
+  | {
+      approval_id: string;
+      action_hash: string;
+      decision: ApprovalDecision;
+      command: CommandExecutionRecord;
+    };
+
 export type SessionEventEnvelope =
   | EventEnvelope<"session.status_changed", SessionStatusChangedPayload>
   | EventEnvelope<"session.compacted", SessionCompactedPayload>
@@ -600,10 +659,12 @@ export type SessionEventEnvelope =
   | EventEnvelope<"turn.failed", TurnFailedPayload>
   | EventEnvelope<"tool.requested", ToolRequestedPayload>
   | EventEnvelope<"tool.started", ToolStartedPayload>
+  | EventEnvelope<"tool.progress", ToolProgressPayload>
   | EventEnvelope<"tool.completed", ToolCompletedPayload>
   | EventEnvelope<"tool.failed", ToolFailedPayload>
-  | EventEnvelope<"approval.required", ApprovalRequiredPayload>
-  | EventEnvelope<"approval.resolved", ApprovalResolvedPayload>
+  | EventEnvelope<"approval.required", AnyApprovalRequiredPayload>
+  | EventEnvelope<"approval.resolved", AnyApprovalResolvedPayload>
+  | EventEnvelope<"command.proposed", CommandProposedPayload>
   | EventEnvelope<"patch.proposed", PatchProposedPayload>
   | EventEnvelope<"patch.applied", PatchOutcomePayload>
   | EventEnvelope<"patch.rejected", PatchOutcomePayload>

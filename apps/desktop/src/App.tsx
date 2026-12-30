@@ -29,6 +29,11 @@ const PatchHistoryDialog = lazy(() =>
     default: m.PatchHistoryDialog,
   }))
 );
+const CommandHistoryDialog = lazy(() =>
+  import("./features/conversation/CommandHistoryDialog").then((m) => ({
+    default: m.CommandHistoryDialog,
+  }))
+);
 const SessionHistory = lazy(() =>
   import("./features/conversation/SessionHistory").then((m) => ({ default: m.SessionHistory }))
 );
@@ -64,6 +69,7 @@ function AppShell() {
   const [compactOpen, setCompactOpen] = useState(false);
   const [compactError, setCompactError] = useState<ErrorEnvelope | null>(null);
   const [patchHistoryOpen, setPatchHistoryOpen] = useState(false);
+  const [commandHistoryOpen, setCommandHistoryOpen] = useState(false);
   const [commandFeedback, setCommandFeedback] = useState<string | null>(null);
 
   // Command Palette "Project Context (@)" tab search state
@@ -337,10 +343,16 @@ function AppShell() {
           onGoHome={sessionState.startNewConversation}
           onOpenCommandPalette={() => setPaletteOpen(true)}
           onOpenPatchHistory={() => setPatchHistoryOpen(true)}
+          onOpenCommandHistory={() => setCommandHistoryOpen(true)}
           onExecuteSlashCommand={executeSlashCommand}
+          commands={sessionState.commands}
+          resolvingCommand={sessionState.resolvingPatch}
           onApprovePatch={(aid, hash) => void sessionState.approvePatch(aid, hash)}
           onRejectPatch={(pid, aid, hash) => void sessionState.rejectPatch(pid, aid, hash)}
           onRequestRevertPatch={(pid) => void sessionState.requestRevertPatch(pid)}
+          onApproveCommand={(aid, hash) => void sessionState.approveCommand(aid, hash)}
+          onRejectCommand={(aid, hash) => void sessionState.rejectCommand(aid, hash)}
+          onCancelCommand={(tid) => void sessionState.cancelCommandRun(tid)}
           modelOpenSignal={modelOpenSignal}
           commandFeedback={commandFeedback}
           onClearCommandFeedback={() => setCommandFeedback(null)}
@@ -470,6 +482,19 @@ function AppShell() {
             onReject={(pid, aid, hash) => void sessionState.rejectPatch(pid, aid, hash)}
             onRequestRevert={(pid) => void sessionState.requestRevertPatch(pid)}
             onClose={() => setPatchHistoryOpen(false)}
+          />
+        )}
+
+        {commandHistoryOpen && sessionState.activeSession && (
+          <CommandHistoryDialog
+            open={commandHistoryOpen}
+            commands={sessionState.commands}
+            mode={sessionState.activeSession.mode}
+            resolving={sessionState.resolvingPatch}
+            onApprove={(aid, hash) => void sessionState.approveCommand(aid, hash)}
+            onReject={(aid, hash) => void sessionState.rejectCommand(aid, hash)}
+            onCancel={(tid) => void sessionState.cancelCommandRun(tid)}
+            onClose={() => setCommandHistoryOpen(false)}
           />
         )}
 

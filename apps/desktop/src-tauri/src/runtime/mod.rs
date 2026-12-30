@@ -15,6 +15,7 @@ use crate::domain::{
 use crate::errors::{AppError, ErrorCode, ErrorEnvelope};
 use crate::events::{build_envelope, EventEnvelope, SequenceGenerator};
 use crate::patches::{PatchEngine, PatchFileRecord, PatchRecord};
+use crate::process::{CommandExecutionRecord, ProcessManager};
 use crate::providers::{
     ProviderManager, ProviderMessage, ProviderRequest, ProviderStreamEvent, StopReason,
     ToolCallRequest, UsageStats,
@@ -226,6 +227,41 @@ pub struct PatchOutcomePayload {
     pub reason: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ToolProgressPayload {
+    pub tool_run_id: String,
+    pub stream: String,
+    pub chunk: String,
+    pub truncated: bool,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CommandProposedPayload {
+    pub command: CommandExecutionRecord,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CommandApprovalRequiredPayload {
+    pub approval_id: String,
+    pub action_hash: String,
+    pub kind: ApprovalKind,
+    pub tool_run_id: String,
+    pub command: CommandExecutionRecord,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CommandApprovalResolvedPayload {
+    pub approval_id: String,
+    pub action_hash: String,
+    pub decision: ApprovalDecision,
+    pub command: CommandExecutionRecord,
+}
+
 /// Sink abstraction allowing both Tauri WebView emission and deterministic Rust unit testing.
 pub trait SessionEventSink: Send + Sync {
     fn emit_json(&self, envelope: EventEnvelope<serde_json::Value>);
@@ -398,6 +434,7 @@ pub struct TurnManager {
     sessions: SessionService,
     providers: ProviderManager,
     projects: ProjectService,
+    process_manager: ProcessManager,
     active_turns: Arc<Mutex<HashMap<String, ActiveTurnHandle>>>,
     active_compactions: Arc<Mutex<HashMap<String, CancellationToken>>>,
     idempotency: Arc<Mutex<IdempotencyCache>>,
@@ -415,6 +452,7 @@ impl TurnManager {
             sessions,
             providers,
             projects,
+            process_manager: ProcessManager::default(),
             active_turns: Arc::new(Mutex::new(HashMap::new())),
             active_compactions: Arc::new(Mutex::new(HashMap::new())),
             idempotency: Arc::new(Mutex::new(IdempotencyCache::default())),
@@ -437,6 +475,7 @@ impl TurnManager {
     }
 
     pub fn cancel_all_active_turns(&self) {
+        self.process_manager.cancel_all();
         if let Ok(map) = self.active_turns.lock() {
             for handle in map.values() {
                 handle.cancel_token.cancel();
@@ -837,6 +876,183 @@ impl TurnManager {
     pub fn list_session_tool_runs(&self, session_id: &str) -> Result<Vec<ToolRunRecord>, AppError> {
         let _ = self.sessions.get_session(session_id)?;
         ToolDispatcher::list_session_tool_runs(self.sessions.storage(), session_id)
+    }
+
+    pub fn list_session_commands(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<CommandExecutionRecord>, AppError> {
+        let _ = self.sessions.get_session(session_id)?;
+        ProcessManager::list_session_commands(self.sessions.storage(), session_id)
+    }
+
+    pub fn cancel_command(&self, tool_run_id: &str) -> bool {
+        self.process_manager.cancel_command(tool_run_id)
+    }
+
+    pub async fn resolve_command_approval(
+        &self,
+        approval_id: &str,
+        action_hash: &str,
+        decision: ApprovalDecision,
+        sink: &Arc<dyn SessionEventSink>,
+    ) -> Result<CommandExecutionRecord, AppError> {
+        let session_id = self.get_session_id_for_approval(approval_id)?;
+        let existing_cmds =
+            ProcessManager::list_session_commands(self.sessions.storage(), &session_id)?;
+        let cmd_before = existing_cmds
+            .into_iter()
+            .find(|c| c.approval.as_ref().map(|a| a.id.as_str()) == Some(approval_id))
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::NotFound,
+                    "Command approval target not found.",
+                    false,
+                )
+            })?;
+
+        let snapshot = self.sessions.get_session(&session_id)?;
+        let project = self.projects.get_project(&snapshot.session.project_id)?;
+        let canonical_root = PathBuf::from(&project.canonical_path);
+        let seq = Arc::new(SequenceGenerator::default());
+
+        if decision == ApprovalDecision::Approve {
+            emit(
+                sink,
+                &seq,
+                &session_id,
+                &cmd_before.turn_id,
+                "tool.started",
+                ToolStartedPayload {
+                    tool_run_id: cmd_before.tool_run_id.clone(),
+                    call_id: cmd_before.tool_run_id.clone(),
+                    tool_name: "run_command".to_string(),
+                },
+            );
+        }
+
+        let sink_clone = sink.clone();
+        let sess_id_clone = session_id.clone();
+        let turn_id_clone = cmd_before.turn_id.clone();
+        let run_id_clone = cmd_before.tool_run_id.clone();
+        let seq_clone = seq.clone();
+
+        let result = self
+            .process_manager
+            .resolve_and_execute(
+                self.sessions.storage(),
+                approval_id,
+                action_hash,
+                decision,
+                snapshot.session.mode,
+                &project.id,
+                &canonical_root,
+                &self.shutdown_token,
+                move |stream, chunk, truncated, elapsed_ms| {
+                    emit(
+                        &sink_clone,
+                        &seq_clone,
+                        &sess_id_clone,
+                        &turn_id_clone,
+                        "tool.progress",
+                        ToolProgressPayload {
+                            tool_run_id: run_id_clone.clone(),
+                            stream: stream.to_string(),
+                            chunk: chunk.to_string(),
+                            truncated,
+                            elapsed_ms,
+                        },
+                    );
+                },
+            )
+            .await?;
+
+        emit(
+            sink,
+            &seq,
+            &session_id,
+            &result.turn_id,
+            "approval.resolved",
+            CommandApprovalResolvedPayload {
+                approval_id: approval_id.to_string(),
+                action_hash: action_hash.to_string(),
+                decision,
+                command: result.clone(),
+            },
+        );
+
+        if result.status == ToolStatus::Succeeded {
+            emit(
+                sink,
+                &seq,
+                &session_id,
+                &result.turn_id,
+                "tool.completed",
+                ToolCompletedPayload {
+                    tool_run_id: result.tool_run_id.clone(),
+                    call_id: result.tool_run_id.clone(),
+                    tool_name: "run_command".to_string(),
+                    result_summary: format!(
+                        "Command '{}' exited with code {} in {}ms.",
+                        result.command.executable,
+                        result.exit_code.unwrap_or(0),
+                        result.duration_ms.unwrap_or(0)
+                    ),
+                    output_truncated: result.output_truncated,
+                },
+            );
+        } else {
+            let err_msg = match result.status {
+                ToolStatus::Denied => "Command rejected by user before execution.".to_string(),
+                ToolStatus::Cancelled => {
+                    "Command cancelled and process tree terminated.".to_string()
+                }
+                _ => format!(
+                    "Command '{}' exited with code {} ({}).",
+                    result.command.executable,
+                    result
+                        .exit_code
+                        .map_or_else(|| "unknown".into(), |c| c.to_string()),
+                    result.error_code.as_deref().unwrap_or("failed")
+                ),
+            };
+            emit(
+                sink,
+                &seq,
+                &session_id,
+                &result.turn_id,
+                "tool.failed",
+                ToolFailedPayload {
+                    tool_run_id: result.tool_run_id.clone(),
+                    call_id: result.tool_run_id.clone(),
+                    tool_name: "run_command".to_string(),
+                    status: result.status,
+                    error: AppError::new(ErrorCode::ToolFailure, err_msg, false).to_envelope(),
+                },
+            );
+        }
+
+        if !self.has_active_turn(&session_id) {
+            let _ = self
+                .sessions
+                .mark_turn_status(&result.turn_id, TurnStatus::Completed);
+            let _ = self
+                .sessions
+                .mark_session_status(&session_id, SessionStatus::Ready);
+            emit(
+                sink,
+                &seq,
+                &session_id,
+                &result.turn_id,
+                "session.status_changed",
+                SessionStatusChangedPayload {
+                    status: SessionStatus::Ready,
+                    mode: snapshot.session.mode,
+                },
+            );
+        }
+
+        Ok(result)
     }
 
     pub fn resolve_approval(
@@ -1326,6 +1542,7 @@ async fn run_streaming_turn(
 
             let _ = sessions.mark_turn_status(&turn_id, TurnStatus::ToolRunning);
             let mut awaiting_patch: Option<PatchRecord> = None;
+            let mut awaiting_command = false;
 
             for tc in collected_tool_calls {
                 if cancel_token.is_cancelled() {
@@ -1492,6 +1709,68 @@ async fn run_streaming_turn(
                             ),
                         });
                     }
+                    Ok(ToolDispatchOutcome::CommandProposed {
+                        command,
+                        result_json,
+                        result_summary,
+                    }) => {
+                        let _ = ToolDispatcher::update_tool_run(
+                            sessions.storage(),
+                            &tool_run.id,
+                            ToolStatus::Succeeded,
+                            Some(&result_summary),
+                            false,
+                            None,
+                        );
+                        emit(
+                            &sink,
+                            &seq,
+                            &session_id,
+                            &turn_id,
+                            "tool.completed",
+                            ToolCompletedPayload {
+                                tool_run_id: tool_run.id.clone(),
+                                call_id: tc.call_id.clone(),
+                                tool_name: tc.tool_name.clone(),
+                                result_summary,
+                                output_truncated: false,
+                            },
+                        );
+                        emit(
+                            &sink,
+                            &seq,
+                            &session_id,
+                            &turn_id,
+                            "command.proposed",
+                            CommandProposedPayload {
+                                command: (*command).clone(),
+                            },
+                        );
+                        if let Some(ref approval) = command.approval {
+                            emit(
+                                &sink,
+                                &seq,
+                                &session_id,
+                                &turn_id,
+                                "approval.required",
+                                CommandApprovalRequiredPayload {
+                                    approval_id: approval.id.clone(),
+                                    action_hash: approval.action_hash.clone(),
+                                    kind: ApprovalKind::RunCommand,
+                                    tool_run_id: command.tool_run_id.clone(),
+                                    command: (*command).clone(),
+                                },
+                            );
+                        }
+                        awaiting_command = true;
+                        request.messages.push(ProviderMessage {
+                            role: "user".to_string(),
+                            content: format!(
+                                "<tool_result call_id=\"{}\" name=\"{}\" untrusted=\"true\">\n{}\n</tool_result>",
+                                tc.call_id, tc.tool_name, result_json
+                            ),
+                        });
+                    }
                     Err(err) => {
                         let fail_status = if err.code == ErrorCode::PermissionDenied {
                             ToolStatus::Denied
@@ -1544,7 +1823,7 @@ async fn run_streaming_turn(
                 break;
             }
 
-            if awaiting_patch.is_some() {
+            if awaiting_patch.is_some() || awaiting_command {
                 paused_for_approval = true;
                 break;
             }
@@ -2768,5 +3047,239 @@ mod tests {
         wait_until_idle(&turns, &build_sess.session.id).await;
         let final_snap = sessions.get_session(&build_sess.session.id).unwrap();
         assert_eq!(final_snap.turns.last().unwrap().status, TurnStatus::Failed);
+    }
+
+    #[tokio::test]
+    async fn slice8_controlled_command_execution_security_and_job_tree() {
+        use crate::process::policy::{CommandValidator, ProcessEnvironmentPolicy};
+
+        let dir = tempdir().unwrap();
+        let ws = dir.path().join("cmd-ws");
+        std::fs::create_dir_all(&ws).unwrap();
+
+        // 1. CommandValidator rejects shells, .bat/.cmd, chaining chars, git push, node -e
+        assert_eq!(
+            CommandValidator::validate_and_resolve(
+                &ws,
+                "cmd.exe",
+                &["/c".into(), "echo".into()],
+                None,
+                None
+            )
+            .unwrap_err()
+            .code,
+            ErrorCode::PermissionDenied
+        );
+        assert_eq!(
+            CommandValidator::validate_and_resolve(
+                &ws,
+                "node",
+                &["a.js && whoami".into()],
+                None,
+                None
+            )
+            .unwrap_err()
+            .code,
+            ErrorCode::PermissionDenied
+        );
+        assert_eq!(
+            CommandValidator::validate_and_resolve(&ws, "git", &["push".into()], None, None)
+                .unwrap_err()
+                .code,
+            ErrorCode::PermissionDenied
+        );
+        assert_eq!(
+            CommandValidator::validate_and_resolve(
+                &ws,
+                "node",
+                &["-e".into(), "1+1".into()],
+                None,
+                None
+            )
+            .unwrap_err()
+            .code,
+            ErrorCode::PermissionDenied
+        );
+
+        // 2. Environment allowlist excludes provider secrets & ARPCODE_* vars
+        std::env::set_var("ARPCODE_DUMMY_SECRET_TEST", "sk-ant-should-not-leak");
+        let filtered_env = ProcessEnvironmentPolicy::build_filtered_env();
+        assert!(!filtered_env.contains_key("ARPCODE_DUMMY_SECRET_TEST"));
+        assert!(!filtered_env.contains_key("OPENAI_API_KEY"));
+        std::env::remove_var("ARPCODE_DUMMY_SECRET_TEST");
+
+        // 3. TurnManager + FakeProvider end-to-end command proposal, approval, execution, failure & timeout
+        let (storage, _) = StorageService::open_and_initialize(dir.path().join("cmd.db")).unwrap();
+        let projects = ProjectService::new(storage.clone()).unwrap();
+        let opened = projects.open_project(&ws.to_string_lossy()).unwrap();
+        let sessions = SessionService::new(storage.clone());
+
+        let http = crate::providers::transport::ProviderHttpClient::new().unwrap();
+        let adapters: Vec<Arc<dyn ChatProvider>> = vec![
+            Arc::new(crate::providers::AnthropicProvider::new(http.clone())),
+            Arc::new(crate::providers::OpenRouterProvider::new(http.clone())),
+            Arc::new(crate::providers::OpenAIProvider::new(http.clone())),
+            Arc::new(crate::providers::GeminiProvider::new(http)),
+            Arc::new(FakeProvider::new()),
+        ];
+        let creds: Arc<dyn crate::credentials::CredentialStore> =
+            Arc::new(crate::credentials::InMemoryCredentialStore::default());
+        let providers = ProviderManager::new(storage.clone(), creds, adapters).unwrap();
+        let turns = TurnManager::new(
+            sessions.clone(),
+            providers,
+            projects.clone(),
+            CancellationToken::new(),
+        );
+        #[derive(Default)]
+        struct NoopSink;
+        impl SessionEventSink for NoopSink {
+            fn emit_json(&self, _envelope: EventEnvelope<serde_json::Value>) {}
+        }
+        let sink: Arc<dyn SessionEventSink> = Arc::new(NoopSink);
+
+        // Plan mode strictly denies run_command
+        let plan_sess = sessions
+            .create_session(
+                &opened.project.id,
+                AgentMode::Plan,
+                ProviderId::Fake,
+                "fake-deterministic-v1",
+                None,
+            )
+            .unwrap();
+        turns
+            .start_turn(
+                plan_sess.session.id.clone(),
+                "agent verify command".into(),
+                vec![],
+                Some(AgentMode::Plan),
+                None,
+                None,
+                None,
+                sink.clone(),
+            )
+            .await
+            .unwrap();
+        wait_until_idle(&turns, &plan_sess.session.id).await;
+        let plan_cmds = turns.list_session_commands(&plan_sess.session.id).unwrap();
+        assert!(plan_cmds.is_empty());
+
+        // Build mode proposes node --version -> Approve & Run -> real execution via Windows Job Object
+        let build_sess = sessions
+            .create_session(
+                &opened.project.id,
+                AgentMode::Build,
+                ProviderId::Fake,
+                "fake-deterministic-v1",
+                None,
+            )
+            .unwrap();
+        turns
+            .start_turn(
+                build_sess.session.id.clone(),
+                "agent verify command".into(),
+                vec![],
+                Some(AgentMode::Build),
+                None,
+                None,
+                None,
+                sink.clone(),
+            )
+            .await
+            .unwrap();
+        wait_until_idle(&turns, &build_sess.session.id).await;
+
+        let cmds = turns.list_session_commands(&build_sess.session.id).unwrap();
+        assert_eq!(cmds.len(), 1);
+        let cmd_rec = &cmds[0];
+        assert_eq!(cmd_rec.status, ToolStatus::AwaitingApproval);
+        let approval = cmd_rec.approval.as_ref().unwrap();
+
+        // Wrong action_hash must fail
+        assert_eq!(
+            turns
+                .resolve_command_approval(
+                    &approval.id,
+                    "wrong-hash",
+                    ApprovalDecision::Approve,
+                    &sink
+                )
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleApproval
+        );
+
+        // Valid approval executes node --version cleanly
+        let executed = turns
+            .resolve_command_approval(
+                &approval.id,
+                &approval.action_hash,
+                ApprovalDecision::Approve,
+                &sink,
+            )
+            .await
+            .unwrap();
+        assert_eq!(executed.status, ToolStatus::Succeeded);
+        assert_eq!(executed.exit_code, Some(0));
+        assert!(executed.stdout_excerpt.trim().starts_with('v'));
+
+        // Replay must fail
+        assert_eq!(
+            turns
+                .resolve_command_approval(
+                    &approval.id,
+                    &approval.action_hash,
+                    ApprovalDecision::Approve,
+                    &sink
+                )
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleApproval
+        );
+
+        // Timeout & Job Object termination test using a slow Node script inside workspace
+        std::fs::write(ws.join("package.json"), "{\"type\":\"commonjs\"}\n").unwrap();
+        std::fs::write(
+            ws.join("slow_test.js"),
+            "setTimeout(() => console.log('never'), 10000);\n",
+        )
+        .unwrap();
+        let slow_turn = sessions.get_session(&build_sess.session.id).unwrap().turns[0]
+            .id
+            .clone();
+        let slow_prop = crate::process::ProcessManager::propose_command(
+            &storage,
+            &opened.project.id,
+            &build_sess.session.id,
+            &slow_turn,
+            &ws,
+            AgentMode::Build,
+            "node",
+            &["slow_test.js".into()],
+            None,
+            Some(1000),
+        )
+        .unwrap();
+        let slow_app = slow_prop.approval.unwrap();
+        let timed_out = turns
+            .resolve_command_approval(
+                &slow_app.id,
+                &slow_app.action_hash,
+                ApprovalDecision::Approve,
+                &sink,
+            )
+            .await
+            .unwrap();
+        assert_eq!(timed_out.status, ToolStatus::Failed);
+        assert_eq!(
+            timed_out.error_code.as_deref(),
+            Some("timeout"),
+            "stderr={} stdout={}",
+            timed_out.stderr_excerpt,
+            timed_out.stdout_excerpt
+        );
     }
 }

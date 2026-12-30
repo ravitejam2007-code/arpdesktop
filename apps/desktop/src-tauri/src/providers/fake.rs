@@ -252,6 +252,114 @@ impl FakeProvider {
             };
         }
 
+        if lower_prompt.contains("agent verify command") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-cmd-verify-1".to_string(),
+                    tool_name: "run_command".to_string(),
+                    arguments: serde_json::json!({
+                        "executable": "node",
+                        "args": ["--version"],
+                        "timeout_ms": 15000
+                    }),
+                    usage: UsageStats {
+                        input_tokens: 18,
+                        output_tokens: 14,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Verification command proposed. Review the command details and choose **Approve & Run** or **Reject**.".to_string(),
+                usage: UsageStats { input_tokens: 24, output_tokens: 18, is_estimated: false },
+            };
+        }
+
+        if lower_prompt.contains("agent command fail") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-cmd-fail-1".to_string(),
+                    tool_name: "run_command".to_string(),
+                    arguments: serde_json::json!({
+                        "executable": "node",
+                        "args": ["missing_verification_script.js"],
+                        "timeout_ms": 15000
+                    }),
+                    usage: UsageStats {
+                        input_tokens: 18,
+                        output_tokens: 14,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Failing verification command proposed for approval.".to_string(),
+                usage: UsageStats {
+                    input_tokens: 24,
+                    output_tokens: 14,
+                    is_estimated: false,
+                },
+            };
+        }
+
+        if lower_prompt.contains("agent command slow") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-cmd-slow-1".to_string(),
+                    tool_name: "run_command".to_string(),
+                    arguments: serde_json::json!({
+                        "executable": "node",
+                        "args": ["slow_test.js"],
+                        "timeout_ms": 15000
+                    }),
+                    usage: UsageStats {
+                        input_tokens: 18,
+                        output_tokens: 14,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Long-running verification command proposed for approval.".to_string(),
+                usage: UsageStats {
+                    input_tokens: 24,
+                    output_tokens: 14,
+                    is_estimated: false,
+                },
+            };
+        }
+
+        if lower_prompt.contains("agent command timeout") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-cmd-timeout-1".to_string(),
+                    tool_name: "run_command".to_string(),
+                    arguments: serde_json::json!({
+                        "executable": "node",
+                        "args": ["slow_test.js"],
+                        "timeout_ms": 1000
+                    }),
+                    usage: UsageStats {
+                        input_tokens: 18,
+                        output_tokens: 14,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Timed verification command proposed for approval.".to_string(),
+                usage: UsageStats {
+                    input_tokens: 24,
+                    output_tokens: 14,
+                    is_estimated: false,
+                },
+            };
+        }
+
         if lower_prompt.contains("agent run command") {
             if tool_steps == 0 {
                 return FakeScenario::ToolCall {

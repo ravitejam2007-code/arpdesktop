@@ -1,8 +1,8 @@
 {
   "project": "ARPCODE Desktop",
   "prepared": "2026-12-25",
-  "updated": "2026-12-29",
-  "status": "Stage 0–4 Slice 6 committed & pushed on main (40e733a); Slice 7 Agent Runtime, Tool Execution Policy & Patch Management (BUILD-001..BUILD-009) verified offline via FakeProvider, Rust/Vitest suites, host --ignored security tests, and desktop CDP E2E (uncommitted pending user approval); Gate E live cloud smoke tests remain open",
+  "updated": "2026-12-30",
+  "status": "Stage 0–4 Slice 7 committed on main (2734cc0); Slice 8 Controlled Command Execution (BUILD-010, BUILD-011) verified offline via FakeProvider, Rust/Vitest suites, host --ignored security tests, cargo/npm audits, and desktop CDP E2E (uncommitted pending user approval); Gate E live cloud smoke tests (PROV-005/PROV-007) remain open",
   "documents": [
     "README.md",
     "docs/00-project-charter.md",
@@ -69,6 +69,14 @@
     "docs/audits/SLICE_7_PATCH_HISTORY.png",
     "docs/audits/SLICE_7_PATCH_REVERT.png",
     "docs/audits/SLICE_7_COMPACT_VIEWPORT.png",
+    "docs/audits/SLICE_8_COMMAND_APPROVAL.png",
+    "docs/audits/SLICE_8_COMMAND_RUNNING.png",
+    "docs/audits/SLICE_8_COMMAND_SUCCESS.png",
+    "docs/audits/SLICE_8_COMMAND_FAILED.png",
+    "docs/audits/SLICE_8_COMMAND_CANCELLED.png",
+    "docs/audits/SLICE_8_COMMAND_TIMEOUT.png",
+    "docs/audits/SLICE_8_AGENT_VERIFICATION.png",
+    "docs/audits/SLICE_8_COMMAND_HISTORY.png",
     "docs/references/01-home-screen.png",
     "docs/references/02-conversation-screen.png",
     "docs/references/03-command-palette.png"

@@ -13,6 +13,8 @@ interface ConversationHeaderProps {
   onOpenCommandPalette?: () => void;
   patchCount?: number;
   onOpenPatchHistory?: () => void;
+  commandCount?: number;
+  onOpenCommandHistory?: () => void;
   onGoHome: () => void;
 }
 
@@ -47,6 +49,8 @@ export function ConversationHeader({
   onOpenCommandPalette,
   patchCount = 0,
   onOpenPatchHistory,
+  commandCount = 0,
+  onOpenCommandHistory,
   onGoHome,
 }: ConversationHeaderProps) {
   const status = getSessionStatusDisplay(session, isStreaming);
@@ -116,6 +120,19 @@ export function ConversationHeader({
           >
             <span>Patches</span>
             <kbd className="arp-header-kbd">{patchCount}</kbd>
+          </button>
+        )}
+
+        {commandCount > 0 && onOpenCommandHistory && (
+          <button
+            type="button"
+            className="arp-header-cmd-btn"
+            aria-label={`Open command history (${commandCount})`}
+            title="Command history"
+            onClick={onOpenCommandHistory}
+          >
+            <span>Commands</span>
+            <kbd className="arp-header-kbd">{commandCount}</kbd>
           </button>
         )}
 

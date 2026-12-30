@@ -3,6 +3,7 @@ import { IconArrowDown } from "../../components/ui/Icons";
 import type { TurnRuntimeMeta } from "../../state/sessionReducer";
 import type {
   AgentMode,
+  CommandExecutionRecord,
   MessageRecord,
   PatchRecord,
   SessionSummaryRecord,
@@ -10,6 +11,7 @@ import type {
   TurnRecord,
 } from "../../types/ipc";
 import { AssistantMessage } from "./AssistantMessage";
+import { CommandExecutionCard } from "./CommandExecutionCard";
 import { PatchReviewCard } from "./PatchReviewCard";
 import { ToolActivityCard } from "./ToolActivityCard";
 import { UserMessage } from "./UserMessage";
@@ -23,10 +25,15 @@ interface ConversationTimelineProps {
   mode?: AgentMode;
   toolRuns?: ToolRunRecord[];
   patches?: PatchRecord[];
+  commands?: CommandExecutionRecord[];
   resolvingPatch?: boolean;
+  resolvingCommand?: boolean;
   onApprovePatch?: (approvalId: string, actionHash: string) => void;
   onRejectPatch?: (patchId: string, approvalId?: string, actionHash?: string) => void;
   onRequestRevertPatch?: (patchId: string) => void;
+  onApproveCommand?: (approvalId: string, actionHash: string) => void;
+  onRejectCommand?: (approvalId: string, actionHash: string) => void;
+  onCancelCommand?: (toolRunId: string) => void;
   loading?: boolean;
 }
 
@@ -41,10 +48,15 @@ export function ConversationTimeline({
   mode = "build",
   toolRuns = [],
   patches = [],
+  commands = [],
   resolvingPatch = false,
+  resolvingCommand = false,
   onApprovePatch,
   onRejectPatch,
   onRequestRevertPatch,
+  onApproveCommand,
+  onRejectCommand,
+  onCancelCommand,
   loading = false,
 }: ConversationTimelineProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -81,7 +93,14 @@ export function ConversationTimeline({
     const el = scrollRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
-  }, [messages.length, lastMsgTextLen, streamingMessageId, toolRuns.length, patches.length]);
+  }, [
+    messages.length,
+    lastMsgTextLen,
+    streamingMessageId,
+    toolRuns.length,
+    patches.length,
+    commands.length,
+  ]);
 
   const turnsById = new Map<string, TurnRecord>();
   for (const t of turns) {
@@ -139,6 +158,9 @@ export function ConversationTimeline({
                 const turnPatches = msg.turn_id
                   ? patches.filter((p) => p.turn_id === msg.turn_id)
                   : [];
+                const turnCommands = msg.turn_id
+                  ? commands.filter((c) => c.turn_id === msg.turn_id)
+                  : [];
                 return (
                   <div key={msg.id} className="arp-turn-group">
                     {turnToolRuns.length > 0 && (
@@ -169,6 +191,24 @@ export function ConversationTimeline({
                               onApprove={onApprovePatch}
                               onReject={onRejectPatch}
                               onRequestRevert={onRequestRevertPatch}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    {turnCommands.length > 0 &&
+                      onApproveCommand &&
+                      onRejectCommand &&
+                      onCancelCommand && (
+                        <div className="arp-command-list">
+                          {turnCommands.map((cmd) => (
+                            <CommandExecutionCard
+                              key={cmd.tool_run_id}
+                              record={cmd}
+                              mode={mode}
+                              resolving={resolvingCommand}
+                              onApprove={onApproveCommand}
+                              onReject={onRejectCommand}
+                              onCancel={onCancelCommand}
                             />
                           ))}
                         </div>

@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ApprovalDecision, PatchRecord, ToolRunRecord } from "../types/ipc";
+import type {
+  ApprovalDecision,
+  CommandExecutionRecord,
+  PatchRecord,
+  ToolRunRecord,
+} from "../types/ipc";
 
 export async function approvalResolve(params: {
   approvalId: string;
@@ -45,4 +50,24 @@ export async function patchList(sessionId: string): Promise<PatchRecord[]> {
 
 export async function toolRunsList(sessionId: string): Promise<ToolRunRecord[]> {
   return invoke<ToolRunRecord[]>("tool_runs_list", { sessionId });
+}
+
+export async function commandResolveApproval(params: {
+  approvalId: string;
+  actionHash: string;
+  decision: ApprovalDecision;
+}): Promise<CommandExecutionRecord> {
+  return invoke<CommandExecutionRecord>("command_resolve_approval", {
+    approvalId: params.approvalId,
+    actionHash: params.actionHash,
+    decision: params.decision,
+  });
+}
+
+export async function commandCancel(toolRunId: string): Promise<boolean> {
+  return invoke<boolean>("command_cancel", { toolRunId });
+}
+
+export async function commandList(sessionId: string): Promise<CommandExecutionRecord[]> {
+  return invoke<CommandExecutionRecord[]>("command_list", { sessionId });
 }

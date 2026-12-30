@@ -7,6 +7,7 @@ pub mod errors;
 pub mod events;
 pub mod git;
 pub mod patches;
+pub mod process;
 pub mod providers;
 pub mod runtime;
 pub mod security;
@@ -152,6 +153,9 @@ pub fn run() {
             commands::agent::patch_revert,
             commands::agent::patch_list,
             commands::agent::tool_runs_list,
+            commands::agent::command_resolve_approval,
+            commands::agent::command_cancel,
+            commands::agent::command_list,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ARPCODE Tauri application");

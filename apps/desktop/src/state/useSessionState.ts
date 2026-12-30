@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   approvalResolve,
+  commandCancel,
+  commandList,
+  commandResolveApproval,
   normalizeIpcError,
   patchList,
   patchReject,
@@ -111,12 +114,13 @@ export function useSessionState(activeProjectId: string | null) {
     try {
       const snapshot = await sessionGet(sessionId);
       dispatch({ type: "LOAD_SNAPSHOT", snapshot });
-      const [toolRuns, patches] = await Promise.all([
+      const [toolRuns, patches, commands] = await Promise.all([
         toolRunsList(sessionId).catch(() => []),
         patchList(sessionId).catch(() => []),
+        commandList(sessionId).catch(() => []),
       ]);
       if (activeSessionIdRef.current === sessionId) {
-        dispatch({ type: "SET_AGENT_RECORDS", toolRuns, patches });
+        dispatch({ type: "SET_AGENT_RECORDS", toolRuns, patches, commands });
       }
       return snapshot;
     } catch (err) {
@@ -390,6 +394,52 @@ export function useSessionState(activeProjectId: string | null) {
     }
   }, []);
 
+  const approveCommand = useCallback(async (approvalId: string, actionHash: string) => {
+    setResolvingPatch(true);
+    setError(null);
+    try {
+      const updated = await commandResolveApproval({
+        approvalId,
+        actionHash,
+        decision: "approve",
+      });
+      dispatch({ type: "UPSERT_COMMAND", command: updated });
+      return updated;
+    } catch (err) {
+      setError(normalizeIpcError(err));
+      return null;
+    } finally {
+      setResolvingPatch(false);
+    }
+  }, []);
+
+  const rejectCommand = useCallback(async (approvalId: string, actionHash: string) => {
+    setResolvingPatch(true);
+    setError(null);
+    try {
+      const updated = await commandResolveApproval({
+        approvalId,
+        actionHash,
+        decision: "reject",
+      });
+      dispatch({ type: "UPSERT_COMMAND", command: updated });
+      return updated;
+    } catch (err) {
+      setError(normalizeIpcError(err));
+      return null;
+    } finally {
+      setResolvingPatch(false);
+    }
+  }, []);
+
+  const cancelCommandRun = useCallback(async (toolRunId: string) => {
+    try {
+      await commandCancel(toolRunId);
+    } catch (err) {
+      setError(normalizeIpcError(err));
+    }
+  }, []);
+
   return {
     sessions: state.sessions,
     activeSession: state.activeSession,
@@ -399,6 +449,7 @@ export function useSessionState(activeProjectId: string | null) {
     turnMeta: state.turnMeta,
     toolRuns: state.toolRuns,
     patches: state.patches,
+    commands: state.commands,
     activeTurnId: state.activeTurnId,
     streamingMessageId: state.streamingMessageId,
     isStreaming: state.activeTurnId !== null,
@@ -424,6 +475,9 @@ export function useSessionState(activeProjectId: string | null) {
     approvePatch,
     rejectPatch,
     requestRevertPatch,
+    approveCommand,
+    rejectCommand,
+    cancelCommandRun,
     clearError,
   };
 }

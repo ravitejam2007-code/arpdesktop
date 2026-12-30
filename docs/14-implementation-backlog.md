@@ -104,10 +104,10 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 - [x] BUILD-007 Implement stale-patch detection and safe `apply_patch`. *(Completed 2026-12-30: preimage hash re-check, atomic temp-file write + rename, mid-patch rollback best-effort, postimage verification, `patch.stale` emission.)*
 - [x] BUILD-008 Implement reject, tracked `revert_patch`, and audit trail. *(Completed 2026-12-30: `patch_reject`, `patch_revert` two-step approval + postimage verification, `patch_list` history.)*
 - [x] BUILD-009 Implement read-only `git_status` / `git_diff` summary after changes. *(Completed 2026-12-30: read-only `git_status` & `git_diff` tools in `ToolDispatcher` + `diff_get` without automatic Git mutations.)*
-- [ ] BUILD-010 Implement bounded shell-free `run_command` with approval. *(Scheduled for Slice 8.)*
-- [ ] BUILD-011 Test process cancellation/timeout/output caps. *(Scheduled for Slice 8.)*
+- [x] BUILD-010 Implement bounded shell-free `run_command` with approval. *(Completed 2026-12-30: `ProcessManager`, `CommandValidator`, `ProcessEnvironmentPolicy`, `JobObjectGuard` in `apps/desktop/src-tauri/src/process/`, `0004_command_execution_metadata.sql`, `command_resolve_approval`/`command_cancel`/`command_list` IPC, and `CommandExecutionCard` / `CommandHistoryDialog`.)*
+- [x] BUILD-011 Test process cancellation/timeout/output caps. *(Completed 2026-12-30: Rust `slice8_controlled_command_execution_security_and_job_tree` + live desktop CDP E2E covering Plan rejection, `Approve & Run` `Exit 0`, `Reject`, `Exit 1`, `Stop command` Job Object tree termination, `1s` timeout enforcement, `64 KiB` output cap, and restart persistence.)*
 
-**Gate H (Slice 7 Offline/Desktop Verified — 2026-12-30):** user can review/approve/reject/revert patches; Plan cannot mutate; `run_command` stays disabled until Slice 8.
+**Gate H (Slice 7–8 Offline/Desktop Verified — 2026-12-30):** user can review/approve/reject/revert patches (`BUILD-001`–`009`) and approve/reject/stream/cancel bounded shell-free verification commands (`BUILD-010`–`011`); Plan cannot mutate or execute commands.
 
 ## Phase 8 — Hardening and release (REL)
 

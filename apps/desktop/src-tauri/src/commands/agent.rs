@@ -6,6 +6,7 @@ use crate::app_state::AppState;
 use crate::domain::ApprovalDecision;
 use crate::errors::ErrorEnvelope;
 use crate::patches::PatchRecord;
+use crate::process::CommandExecutionRecord;
 use crate::runtime::{SessionEventSink, TauriSessionEventSink};
 use crate::tools::ToolRunRecord;
 
@@ -92,5 +93,37 @@ pub fn tool_runs_list(
     state
         .turns
         .list_session_tool_runs(&session_id)
+        .map_err(|e| e.to_envelope())
+}
+
+#[tauri::command]
+pub async fn command_resolve_approval(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    approval_id: String,
+    action_hash: String,
+    decision: ApprovalDecision,
+) -> Result<CommandExecutionRecord, ErrorEnvelope> {
+    let sink: Arc<dyn SessionEventSink> = Arc::new(TauriSessionEventSink::new(app));
+    state
+        .turns
+        .resolve_command_approval(&approval_id, &action_hash, decision, &sink)
+        .await
+        .map_err(|e| e.to_envelope())
+}
+
+#[tauri::command]
+pub fn command_cancel(state: State<'_, AppState>, tool_run_id: String) -> bool {
+    state.turns.cancel_command(&tool_run_id)
+}
+
+#[tauri::command]
+pub fn command_list(
+    state: State<'_, AppState>,
+    session_id: String,
+) -> Result<Vec<CommandExecutionRecord>, ErrorEnvelope> {
+    state
+        .turns
+        .list_session_commands(&session_id)
         .map_err(|e| e.to_envelope())
 }

@@ -13,6 +13,7 @@ use crate::errors::{AppError, ErrorCode};
 use crate::events::now_rfc3339;
 use crate::git::GitService;
 use crate::patches::{PatchEngine, PatchProposalFileInput, PatchRecord};
+use crate::process::{CommandExecutionRecord, ProcessManager};
 use crate::providers::ToolDefinition;
 use crate::storage::StorageService;
 
@@ -54,6 +55,11 @@ pub enum ToolDispatchOutcome {
     },
     PatchProposed {
         patch: Box<PatchRecord>,
+        result_json: String,
+        result_summary: String,
+    },
+    CommandProposed {
+        command: Box<CommandExecutionRecord>,
         result_json: String,
         result_summary: String,
     },
@@ -210,6 +216,22 @@ impl ToolRegistry {
                     "additionalProperties": false
                 }),
             });
+
+            defs.push(ToolDefinition {
+                name: "run_command".into(),
+                description: "Propose a shell-free verification command (cargo, rustc, rustfmt, node, git read-only, python -m pytest/unittest) for explicit user approval.".into(),
+                input_schema: serde_json::json!({
+                    "type": "object",
+                    "required": ["executable"],
+                    "properties": {
+                        "executable": { "type": "string" },
+                        "args": { "type": "array", "items": { "type": "string" } },
+                        "cwd": { "type": "string" },
+                        "timeout_ms": { "type": "integer", "minimum": 1000, "maximum": 120000 }
+                    },
+                    "additionalProperties": false
+                }),
+            });
         }
 
         defs
@@ -247,11 +269,16 @@ impl ToolPermissionPolicy {
                 ),
                 false,
             )),
-            ToolPermissionClass::DisabledInSlice7 => Err(AppError::new(
-                ErrorCode::PermissionDenied,
-                "Tool 'run_command' is disabled in Slice 7 (terminal execution is scheduled for Slice 8).",
-                false,
-            )),
+            ToolPermissionClass::DisabledInSlice7 => {
+                if mode == AgentMode::Plan {
+                    return Err(AppError::new(
+                        ErrorCode::PermissionDenied,
+                        "Tool 'run_command' is prohibited in Plan mode (Plan mode is strictly read-only).",
+                        false,
+                    ));
+                }
+                Ok(ToolPermissionClass::ProposalOnly)
+            }
         }
     }
 }
@@ -597,6 +624,53 @@ impl ToolDispatcher {
                 );
                 Ok(ToolDispatchOutcome::PatchProposed {
                     patch: Box::new(patch),
+                    result_json: summary_json,
+                    result_summary: summary_text,
+                })
+            }
+            "run_command" => {
+                let executable = arguments
+                    .get("executable")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| AppError::invalid_input("run_command requires 'executable'."))?;
+                let args: Vec<String> = arguments
+                    .get("args")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let cwd = arguments.get("cwd").and_then(|v| v.as_str());
+                let timeout_ms = arguments.get("timeout_ms").and_then(|v| v.as_u64());
+
+                let cmd_rec = ProcessManager::propose_command(
+                    storage,
+                    project_id,
+                    session_id,
+                    turn_id,
+                    canonical_root,
+                    mode,
+                    executable,
+                    &args,
+                    cwd,
+                    timeout_ms,
+                )?;
+                let summary_json = serde_json::json!({
+                    "tool_run_id": cmd_rec.tool_run_id,
+                    "status": "awaiting_approval",
+                    "executable": cmd_rec.command.executable,
+                    "args": cmd_rec.command.args,
+                    "note": "Command proposal recorded and awaiting explicit user approval."
+                })
+                .to_string();
+                let summary_text = format!(
+                    "Proposed command '{}' awaiting user approval.",
+                    cmd_rec.command.executable
+                );
+                Ok(ToolDispatchOutcome::CommandProposed {
+                    command: Box::new(cmd_rec),
                     result_json: summary_json,
                     result_summary: summary_text,
                 })

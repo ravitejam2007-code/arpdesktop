@@ -1,4 +1,5 @@
 import type {
+  CommandExecutionRecord,
   ErrorEnvelope,
   MessageRecord,
   PatchRecord,
@@ -39,6 +40,7 @@ export interface SessionState {
   streamingMessageId: string | null;
   toolRuns: ToolRunRecord[];
   patches: PatchRecord[];
+  commands: CommandExecutionRecord[];
   seenEventIds: string[];
   lastSequenceByTurn: Record<string, number>;
   bufferedEventsByTurn: Record<string, SessionEventEnvelope[]>;
@@ -57,6 +59,7 @@ export const initialSessionState: SessionState = {
   streamingMessageId: null,
   toolRuns: [],
   patches: [],
+  commands: [],
   seenEventIds: [],
   lastSequenceByTurn: {},
   bufferedEventsByTurn: {},
@@ -73,8 +76,14 @@ export type SessionAction =
   | { type: "TURN_ACCEPTED"; response: SendMessageResponse }
   | { type: "SET_CANCELLING"; cancelling: boolean }
   | { type: "SET_COMPACT_SUMMARY"; summary: SessionSummaryRecord }
-  | { type: "SET_AGENT_RECORDS"; toolRuns: ToolRunRecord[]; patches: PatchRecord[] }
+  | {
+      type: "SET_AGENT_RECORDS";
+      toolRuns: ToolRunRecord[];
+      patches: PatchRecord[];
+      commands: CommandExecutionRecord[];
+    }
   | { type: "UPSERT_PATCH"; patch: PatchRecord }
+  | { type: "UPSERT_COMMAND"; command: CommandExecutionRecord }
   | { type: "CLEAR_SEQUENCE_GAP" }
   | { type: "APPLY_EVENT"; event: SessionEventEnvelope };
 
@@ -124,6 +133,16 @@ function upsertTurn(turns: TurnRecord[], incoming: TurnRecord): TurnRecord[] {
   return [...turns, incoming];
 }
 
+const POST_TURN_ACTION_EVENTS = new Set<string>([
+  "approval.resolved",
+  "tool.started",
+  "tool.progress",
+  "patch.applied",
+  "patch.rejected",
+  "patch.reverted",
+  "patch.stale",
+]);
+
 function isTurnTerminal(turns: TurnRecord[], turnId: string): boolean {
   const turn = turns.find((t) => t.id === turnId);
   return turn !== undefined && TERMINAL_TURN_STATUSES.has(turn.status);
@@ -149,9 +168,12 @@ function applySingleEvent(state: SessionState, event: SessionEventEnvelope): Ses
   }
 
   const turnId = event.turn_id;
+  const turnIsTerminal = turnId ? isTurnTerminal(state.turns, turnId) : false;
+  const isPostTurnAction = turnIsTerminal && POST_TURN_ACTION_EVENTS.has(event.kind);
 
-  // 3. Reject events for already-terminal turns (terminal states are final)
-  if (turnId && isTurnTerminal(state.turns, turnId)) {
+  // 3. Reject events for already-terminal turns (terminal states are final),
+  // except post-turn user-approved actions (patch/command resolution & live progress).
+  if (turnIsTerminal && !isPostTurnAction) {
     return {
       ...state,
       seenEventIds: rememberEventId(state.seenEventIds, event.event_id),
@@ -185,7 +207,8 @@ function applySingleEvent(state: SessionState, event: SessionEventEnvelope): Ses
   };
 
   // 5. Per-turn monotonic sequence check (detect gaps -> trigger snapshot refresh)
-  if (turnId) {
+  // Post-turn approval/execution actions use their own command-scoped sequence, so bypass turn seq gate.
+  if (turnId && !isPostTurnAction) {
     const lastSeq = state.lastSequenceByTurn[turnId] ?? 0;
     if (event.sequence <= lastSeq) {
       return nextState;
@@ -508,7 +531,29 @@ function applySingleEvent(state: SessionState, event: SessionEventEnvelope): Ses
       const toolRuns = nextState.toolRuns.map((r) =>
         r.id === p.tool_run_id ? { ...r, status: "running" as const } : r
       );
-      return { ...nextState, toolRuns };
+      const commands =
+        p.tool_name === "run_command"
+          ? nextState.commands.map((c) =>
+              c.tool_run_id === p.tool_run_id ? { ...c, status: "running" as const } : c
+            )
+          : nextState.commands;
+      return { ...nextState, toolRuns, commands };
+    }
+
+    case "tool.progress": {
+      const p = event.payload;
+      const commands = nextState.commands.map((c) => {
+        if (c.tool_run_id !== p.tool_run_id) return c;
+        return {
+          ...c,
+          status: c.status === "awaiting_approval" ? ("running" as const) : c.status,
+          stdout_excerpt: p.stream === "stdout" ? c.stdout_excerpt + p.chunk : c.stdout_excerpt,
+          stderr_excerpt: p.stream === "stderr" ? c.stderr_excerpt + p.chunk : c.stderr_excerpt,
+          output_truncated: c.output_truncated || p.truncated,
+          duration_ms: p.elapsed_ms,
+        };
+      });
+      return { ...nextState, commands };
     }
 
     case "tool.completed": {
@@ -543,8 +588,27 @@ function applySingleEvent(state: SessionState, event: SessionEventEnvelope): Ses
       return { ...nextState, toolRuns };
     }
 
+    case "command.proposed": {
+      const incoming = event.payload.command;
+      const idx = nextState.commands.findIndex((c) => c.tool_run_id === incoming.tool_run_id);
+      const commands =
+        idx >= 0
+          ? nextState.commands.map((c, i) => (i === idx ? incoming : c))
+          : [...nextState.commands, incoming];
+      return { ...nextState, commands };
+    }
+
     case "approval.required": {
       const p = event.payload;
+      if ("command" in p) {
+        const incoming = p.command;
+        const idx = nextState.commands.findIndex((c) => c.tool_run_id === incoming.tool_run_id);
+        const commands =
+          idx >= 0
+            ? nextState.commands.map((c, i) => (i === idx ? incoming : c))
+            : [...nextState.commands, incoming];
+        return { ...nextState, commands };
+      }
       const patches = nextState.patches.map((patch) =>
         patch.id === p.patch_id
           ? {
@@ -566,7 +630,26 @@ function applySingleEvent(state: SessionState, event: SessionEventEnvelope): Ses
       return { ...nextState, patches };
     }
 
-    case "approval.resolved":
+    case "approval.resolved": {
+      const p = event.payload;
+      if ("command" in p) {
+        const incoming = p.command;
+        const idx = nextState.commands.findIndex((c) => c.tool_run_id === incoming.tool_run_id);
+        const commands =
+          idx >= 0
+            ? nextState.commands.map((c, i) => (i === idx ? incoming : c))
+            : [...nextState.commands, incoming];
+        return { ...nextState, commands };
+      }
+      const incoming = p.patch;
+      const idx = nextState.patches.findIndex((x) => x.id === incoming.id);
+      const patches =
+        idx >= 0
+          ? nextState.patches.map((x, i) => (i === idx ? incoming : x))
+          : [...nextState.patches, incoming];
+      return { ...nextState, patches };
+    }
+
     case "patch.proposed":
     case "patch.applied":
     case "patch.rejected":
@@ -613,6 +696,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
               streamingMessageId: null,
               toolRuns: [],
               patches: [],
+              commands: [],
               lastSequenceByTurn: {},
               bufferedEventsByTurn: {},
               sequenceGapDetected: false,
@@ -643,6 +727,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         streamingMessageId: streamingMsg,
         toolRuns: [],
         patches: [],
+        commands: [],
         lastSequenceByTurn: {},
         bufferedEventsByTurn: {},
         sequenceGapDetected: false,
@@ -662,6 +747,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         streamingMessageId: null,
         toolRuns: [],
         patches: [],
+        commands: [],
         lastSequenceByTurn: {},
         bufferedEventsByTurn: {},
         sequenceGapDetected: false,
@@ -737,7 +823,12 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return { ...state, latestSummary: action.summary };
 
     case "SET_AGENT_RECORDS":
-      return { ...state, toolRuns: action.toolRuns, patches: action.patches };
+      return {
+        ...state,
+        toolRuns: action.toolRuns,
+        patches: action.patches,
+        commands: action.commands,
+      };
 
     case "UPSERT_PATCH": {
       const idx = state.patches.findIndex((p) => p.id === action.patch.id);
@@ -746,6 +837,15 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
           ? state.patches.map((p, i) => (i === idx ? action.patch : p))
           : [...state.patches, action.patch];
       return { ...state, patches };
+    }
+
+    case "UPSERT_COMMAND": {
+      const idx = state.commands.findIndex((c) => c.tool_run_id === action.command.tool_run_id);
+      const commands =
+        idx >= 0
+          ? state.commands.map((c, i) => (i === idx ? action.command : c))
+          : [...state.commands, action.command];
+      return { ...state, commands };
     }
 
     case "CLEAR_SEQUENCE_GAP":

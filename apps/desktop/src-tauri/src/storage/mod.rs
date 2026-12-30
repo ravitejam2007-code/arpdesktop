@@ -8,7 +8,7 @@ use crate::errors::AppError;
 use crate::events::now_rfc3339;
 use crate::security::sha256_hex;
 
-const MIGRATIONS: [(i64, &str, &str); 3] = [
+const MIGRATIONS: [(i64, &str, &str); 4] = [
     (
         1,
         "0001_initial.sql",
@@ -23,6 +23,11 @@ const MIGRATIONS: [(i64, &str, &str); 3] = [
         3,
         "0003_patch_file_contents.sql",
         include_str!("../../migrations/0003_patch_file_contents.sql"),
+    ),
+    (
+        4,
+        "0004_command_execution_metadata.sql",
+        include_str!("../../migrations/0004_command_execution_metadata.sql"),
     ),
 ];
 
@@ -355,7 +360,7 @@ mod tests {
 
         // 1. Fresh initialization & migration verification
         let (storage, summary) = StorageService::open_and_initialize(&db_file).expect("open db");
-        assert_eq!(summary.migration_version, 3);
+        assert_eq!(summary.migration_version, 4);
         assert_eq!(summary.table_count, 13);
         assert_eq!(summary.index_count, 8);
         assert!(summary.foreign_keys_enabled);
@@ -433,7 +438,7 @@ mod tests {
         // 4. Reopen database: verify idempotent migration & orphan turn recovery
         let (reopened, summary2) =
             StorageService::open_and_initialize(&db_file).expect("reopen db");
-        assert_eq!(summary2.migration_version, 3);
+        assert_eq!(summary2.migration_version, 4);
         assert_eq!(summary2.recovered_orphaned_turns, 1);
 
         reopened
@@ -441,7 +446,7 @@ mod tests {
                 let mig_count: i64 = conn
                     .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                     .unwrap();
-                assert_eq!(mig_count, 3, "reopening must not duplicate migrations");
+                assert_eq!(mig_count, 4, "reopening must not duplicate migrations");
 
                 let turn_status: String = conn
                     .query_row("SELECT status FROM turns WHERE id = 't1'", [], |r| r.get(0))
@@ -525,7 +530,7 @@ mod tests {
         }
 
         let (upgraded, summary) = StorageService::open_and_initialize(&db_file).unwrap();
-        assert_eq!(summary.migration_version, 3);
+        assert_eq!(summary.migration_version, 4);
         assert!(summary.integrity_ok);
 
         upgraded

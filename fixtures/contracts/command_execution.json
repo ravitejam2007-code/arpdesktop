@@ -1,0 +1,35 @@
+{
+  "tool_run_id": "cmd-001",
+  "turn_id": "turn-001",
+  "session_id": "sess-001",
+  "command": {
+    "project_id": "proj-001",
+    "tool_run_id": "cmd-001",
+    "executable": "node",
+    "resolved_executable": "C:\\Program Files\\nodejs\\node.exe",
+    "args": ["--version"],
+    "cwd": "C:\\repo\\sample",
+    "relative_cwd": ".",
+    "timeout_ms": 15000
+  },
+  "approval": {
+    "id": "app-cmd-001",
+    "session_id": "sess-001",
+    "turn_id": "turn-001",
+    "action_kind": "run_command",
+    "target_id": "cmd-001",
+    "action_hash": "hash-cmd-001",
+    "status": "approved",
+    "created_at": "2026-12-30T12:00:00Z",
+    "decided_at": "2026-12-30T12:00:01Z"
+  },
+  "status": "succeeded",
+  "exit_code": 0,
+  "stdout_excerpt": "v24.24.0\n",
+  "stderr_excerpt": "",
+  "output_truncated": false,
+  "duration_ms": 42,
+  "error_code": null,
+  "started_at": "2026-12-30T12:00:00Z",
+  "ended_at": "2026-12-30T12:00:01Z"
+}

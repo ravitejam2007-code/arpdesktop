@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import contextResolveFixture from "../../../../fixtures/contracts/context_resolve.json";
+import commandExecutionFixture from "../../../../fixtures/contracts/command_execution.json";
 import contextSearchFixture from "../../../../fixtures/contracts/context_search.json";
 import diffGetFixture from "../../../../fixtures/contracts/diff_get.json";
 import domainEnumsFixture from "../../../../fixtures/contracts/domain_enums.json";
@@ -18,6 +19,7 @@ import {
   PLANNED_IPC_COMMANDS,
   SESSION_EVENT_CHANNEL,
   type AgentMode,
+  type CommandExecutionRecord,
   type ContextPreviewResponse,
   type ContextSearchResponse,
   type GitDiffResponse,
@@ -138,6 +140,12 @@ describe("IPC Contract Alignment & Golden Fixtures", () => {
     expect(typedPatch.status).toBe("awaiting_approval");
     expect(typedPatch.approval?.action_kind).toBe("apply_patch");
     expect(typedPatch.files[0]?.additions).toBe(1);
+
+    const typedCommand: CommandExecutionRecord = commandExecutionFixture as CommandExecutionRecord;
+    expect(typedCommand.status).toBe("succeeded");
+    expect(typedCommand.approval?.action_kind).toBe("run_command");
+    expect(typedCommand.command.executable).toBe("node");
+    expect(typedCommand.exit_code).toBe(0);
   });
 
   it("deduplicates repeated event_id deliveries and cleans up listener", async () => {
