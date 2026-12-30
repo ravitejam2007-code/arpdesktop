@@ -252,6 +252,25 @@ impl SessionService {
         Self { storage }
     }
 
+    pub fn storage(&self) -> &StorageService {
+        &self.storage
+    }
+
+    pub fn mark_session_status(
+        &self,
+        session_id: &str,
+        status: SessionStatus,
+    ) -> Result<(), AppError> {
+        let now = now_rfc3339();
+        self.storage.with_connection(|conn| {
+            conn.execute(
+                "UPDATE sessions SET status = ?1, updated_at = ?2 WHERE id = ?3",
+                params![session_status_to_db(status), now, session_id],
+            )?;
+            Ok(())
+        })
+    }
+
     pub fn create_session(
         &self,
         project_id: &str,

@@ -2,7 +2,7 @@ use std::fs::{self, File, OpenOptions};
 use std::path::{Component, Path, PathBuf};
 
 #[cfg(windows)]
-use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 
 use crate::errors::{AppError, ErrorCode};
 use crate::security::redact_sensitive;
@@ -265,6 +265,93 @@ impl WorkspacePathPolicy {
         // Re-verify canonical containment after opening
         let _ = self.verify_discovered_entry(abs_path)?;
         Ok(file)
+    }
+
+    /// Walks every component under `canonical_root` for `clean_rel` using `symlink_metadata`
+    /// and rejects any symlink or Windows NTFS reparse point (`FILE_ATTRIBUTE_REPARSE_POINT`).
+    /// This mitigates parent-directory junction races before workspace mutations.
+    pub fn verify_no_ancestor_reparse_points(&self, clean_rel: &str) -> Result<(), AppError> {
+        let mut cursor = self.canonical_root.clone();
+        for segment in clean_rel.split('/').filter(|s| !s.is_empty()) {
+            cursor.push(segment);
+            match fs::symlink_metadata(&cursor) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() {
+                        return Err(AppError::new(
+                            ErrorCode::PermissionDenied,
+                            format!("Symlink detected along workspace mutation path: {clean_rel}"),
+                            false,
+                        ));
+                    }
+                    #[cfg(windows)]
+                    {
+                        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+                        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+                            return Err(AppError::new(
+                                ErrorCode::PermissionDenied,
+                                format!(
+                                    "Windows reparse point/junction prohibited on mutation path: {clean_rel}"
+                                ),
+                                false,
+                            ));
+                        }
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // Remaining components do not yet exist (e.g. create target)
+                    break;
+                }
+                Err(e) => {
+                    return Err(AppError::invalid_input(format!(
+                        "Failed to inspect mutation path '{clean_rel}': {e}"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Validates a workspace-relative target path for patch proposal, application, or reversion.
+    /// Enforces containment, no-symlink/no-reparse-point ancestor chain, sensitive-file block,
+    /// and existence expectations without following symlinks outside the root.
+    pub fn validate_mutation_target(
+        &self,
+        raw_relative: &str,
+        must_exist: bool,
+    ) -> Result<(PathBuf, String), AppError> {
+        let (abs_path, clean_rel) = self.resolve_relative(raw_relative)?;
+        if clean_rel.is_empty() {
+            return Err(AppError::invalid_input(
+                "Target path cannot be the workspace root directory.",
+            ));
+        }
+        if let Some(reason) = SensitiveFilePolicy::check_relative_path(&clean_rel) {
+            return Err(AppError::new(
+                ErrorCode::PermissionDenied,
+                format!("Mutation blocked on '{clean_rel}': {}", reason.message()),
+                false,
+            ));
+        }
+        self.verify_no_ancestor_reparse_points(&clean_rel)?;
+        if must_exist {
+            let meta = fs::symlink_metadata(&abs_path).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    AppError::new(
+                        ErrorCode::NotFound,
+                        format!("Target file does not exist: {clean_rel}"),
+                        false,
+                    )
+                } else {
+                    AppError::invalid_input(format!("Cannot access '{clean_rel}': {e}"))
+                }
+            })?;
+            if !meta.is_file() {
+                return Err(AppError::invalid_input(format!(
+                    "Target path is not a regular file: {clean_rel}"
+                )));
+            }
+        }
+        Ok((abs_path, clean_rel))
     }
 }
 

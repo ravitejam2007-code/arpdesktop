@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
+  approvalResolve,
   normalizeIpcError,
+  patchList,
+  patchReject,
+  patchRevert,
   sessionCancelTurn,
   sessionCompact,
   sessionCompactCancel,
@@ -13,6 +17,7 @@ import {
   sessionSetMode,
   sessionSetModel,
   subscribeSessionEvents,
+  toolRunsList,
 } from "../ipc";
 import type { AgentMode, ContextAttachmentInput, ErrorEnvelope, ProviderId } from "../types/ipc";
 import { initialSessionState, sessionReducer } from "./sessionReducer";
@@ -30,6 +35,7 @@ export function useSessionState(activeProjectId: string | null) {
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [compacting, setCompacting] = useState(false);
+  const [resolvingPatch, setResolvingPatch] = useState(false);
   const [error, setError] = useState<ErrorEnvelope | null>(null);
 
   const sendingRef = useRef(false);
@@ -105,6 +111,13 @@ export function useSessionState(activeProjectId: string | null) {
     try {
       const snapshot = await sessionGet(sessionId);
       dispatch({ type: "LOAD_SNAPSHOT", snapshot });
+      const [toolRuns, patches] = await Promise.all([
+        toolRunsList(sessionId).catch(() => []),
+        patchList(sessionId).catch(() => []),
+      ]);
+      if (activeSessionIdRef.current === sessionId) {
+        dispatch({ type: "SET_AGENT_RECORDS", toolRuns, patches });
+      }
       return snapshot;
     } catch (err) {
       setError(normalizeIpcError(err));
@@ -322,6 +335,61 @@ export function useSessionState(activeProjectId: string | null) {
     }
   }, [state.activeSession, compacting]);
 
+  const approvePatch = useCallback(async (approvalId: string, actionHash: string) => {
+    setResolvingPatch(true);
+    setError(null);
+    try {
+      const updated = await approvalResolve({
+        approvalId,
+        actionHash,
+        decision: "approve",
+      });
+      dispatch({ type: "UPSERT_PATCH", patch: updated });
+      return updated;
+    } catch (err) {
+      setError(normalizeIpcError(err));
+      return null;
+    } finally {
+      setResolvingPatch(false);
+    }
+  }, []);
+
+  const rejectPatch = useCallback(
+    async (patchId: string, approvalId?: string, actionHash?: string) => {
+      setResolvingPatch(true);
+      setError(null);
+      try {
+        const updated =
+          approvalId && actionHash
+            ? await approvalResolve({ approvalId, actionHash, decision: "reject" })
+            : await patchReject(patchId);
+        dispatch({ type: "UPSERT_PATCH", patch: updated });
+        return updated;
+      } catch (err) {
+        setError(normalizeIpcError(err));
+        return null;
+      } finally {
+        setResolvingPatch(false);
+      }
+    },
+    []
+  );
+
+  const requestRevertPatch = useCallback(async (patchId: string) => {
+    setResolvingPatch(true);
+    setError(null);
+    try {
+      const updated = await patchRevert({ patchId });
+      dispatch({ type: "UPSERT_PATCH", patch: updated });
+      return updated;
+    } catch (err) {
+      setError(normalizeIpcError(err));
+      return null;
+    } finally {
+      setResolvingPatch(false);
+    }
+  }, []);
+
   return {
     sessions: state.sessions,
     activeSession: state.activeSession,
@@ -329,6 +397,8 @@ export function useSessionState(activeProjectId: string | null) {
     messages: state.messages,
     turns: state.turns,
     turnMeta: state.turnMeta,
+    toolRuns: state.toolRuns,
+    patches: state.patches,
     activeTurnId: state.activeTurnId,
     streamingMessageId: state.streamingMessageId,
     isStreaming: state.activeTurnId !== null,
@@ -337,6 +407,7 @@ export function useSessionState(activeProjectId: string | null) {
     loadingSnapshot,
     submitting,
     compacting,
+    resolvingPatch,
     error,
     refreshSessions,
     openSession,
@@ -350,6 +421,9 @@ export function useSessionState(activeProjectId: string | null) {
     changeModel,
     compactSession,
     cancelCompaction,
+    approvePatch,
+    rejectPatch,
+    requestRevertPatch,
     clearError,
   };
 }

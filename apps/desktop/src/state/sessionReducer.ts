@@ -1,17 +1,20 @@
 import type {
   ErrorEnvelope,
   MessageRecord,
+  PatchRecord,
   SendMessageResponse,
   SessionEventEnvelope,
   SessionSnapshot,
   SessionSummary,
   SessionSummaryRecord,
+  ToolRunRecord,
   TurnRecord,
   TurnStatus,
   UsageUpdatedPayload,
 } from "../types/ipc";
 
 const TERMINAL_TURN_STATUSES: ReadonlySet<TurnStatus> = new Set([
+  "waiting_approval",
   "completed",
   "cancelled",
   "interrupted",
@@ -34,6 +37,8 @@ export interface SessionState {
   turnMeta: Record<string, TurnRuntimeMeta>;
   activeTurnId: string | null;
   streamingMessageId: string | null;
+  toolRuns: ToolRunRecord[];
+  patches: PatchRecord[];
   seenEventIds: string[];
   lastSequenceByTurn: Record<string, number>;
   bufferedEventsByTurn: Record<string, SessionEventEnvelope[]>;
@@ -50,6 +55,8 @@ export const initialSessionState: SessionState = {
   turnMeta: {},
   activeTurnId: null,
   streamingMessageId: null,
+  toolRuns: [],
+  patches: [],
   seenEventIds: [],
   lastSequenceByTurn: {},
   bufferedEventsByTurn: {},
@@ -66,6 +73,8 @@ export type SessionAction =
   | { type: "TURN_ACCEPTED"; response: SendMessageResponse }
   | { type: "SET_CANCELLING"; cancelling: boolean }
   | { type: "SET_COMPACT_SUMMARY"; summary: SessionSummaryRecord }
+  | { type: "SET_AGENT_RECORDS"; toolRuns: ToolRunRecord[]; patches: PatchRecord[] }
+  | { type: "UPSERT_PATCH"; patch: PatchRecord }
   | { type: "CLEAR_SEQUENCE_GAP" }
   | { type: "APPLY_EVENT"; event: SessionEventEnvelope };
 
@@ -483,6 +492,94 @@ function applySingleEvent(state: SessionState, event: SessionEventEnvelope): Ses
         isCancelling: false,
       };
     }
+
+    case "tool.requested": {
+      const incoming = event.payload.tool_run;
+      const idx = nextState.toolRuns.findIndex((r) => r.id === incoming.id);
+      const toolRuns =
+        idx >= 0
+          ? nextState.toolRuns.map((r, i) => (i === idx ? incoming : r))
+          : [...nextState.toolRuns, incoming];
+      return { ...nextState, toolRuns };
+    }
+
+    case "tool.started": {
+      const p = event.payload;
+      const toolRuns = nextState.toolRuns.map((r) =>
+        r.id === p.tool_run_id ? { ...r, status: "running" as const } : r
+      );
+      return { ...nextState, toolRuns };
+    }
+
+    case "tool.completed": {
+      const p = event.payload;
+      const toolRuns = nextState.toolRuns.map((r) =>
+        r.id === p.tool_run_id
+          ? {
+              ...r,
+              status: "succeeded" as const,
+              ended_at: event.occurred_at,
+              result_summary: p.result_summary,
+              output_truncated: p.output_truncated,
+            }
+          : r
+      );
+      return { ...nextState, toolRuns };
+    }
+
+    case "tool.failed": {
+      const p = event.payload;
+      const toolRuns = nextState.toolRuns.map((r) =>
+        r.id === p.tool_run_id
+          ? {
+              ...r,
+              status: p.status,
+              ended_at: event.occurred_at,
+              result_summary: p.error.message,
+              error_code: p.error.code,
+            }
+          : r
+      );
+      return { ...nextState, toolRuns };
+    }
+
+    case "approval.required": {
+      const p = event.payload;
+      const patches = nextState.patches.map((patch) =>
+        patch.id === p.patch_id
+          ? {
+              ...patch,
+              approval: {
+                id: p.approval_id,
+                session_id: event.session_id,
+                turn_id: patch.turn_id,
+                action_kind: p.kind,
+                target_id: p.patch_id,
+                action_hash: p.action_hash,
+                status: "pending" as const,
+                created_at: event.occurred_at,
+                decided_at: null,
+              },
+            }
+          : patch
+      );
+      return { ...nextState, patches };
+    }
+
+    case "approval.resolved":
+    case "patch.proposed":
+    case "patch.applied":
+    case "patch.rejected":
+    case "patch.reverted":
+    case "patch.stale": {
+      const incoming = event.payload.patch;
+      const idx = nextState.patches.findIndex((p) => p.id === incoming.id);
+      const patches =
+        idx >= 0
+          ? nextState.patches.map((p, i) => (i === idx ? incoming : p))
+          : [...nextState.patches, incoming];
+      return { ...nextState, patches };
+    }
   }
 }
 
@@ -514,6 +611,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
               turnMeta: {},
               activeTurnId: null,
               streamingMessageId: null,
+              toolRuns: [],
+              patches: [],
               lastSequenceByTurn: {},
               bufferedEventsByTurn: {},
               sequenceGapDetected: false,
@@ -542,6 +641,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         turnMeta: {},
         activeTurnId: runningTurn?.id ?? null,
         streamingMessageId: streamingMsg,
+        toolRuns: [],
+        patches: [],
         lastSequenceByTurn: {},
         bufferedEventsByTurn: {},
         sequenceGapDetected: false,
@@ -559,6 +660,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         turnMeta: {},
         activeTurnId: null,
         streamingMessageId: null,
+        toolRuns: [],
+        patches: [],
         lastSequenceByTurn: {},
         bufferedEventsByTurn: {},
         sequenceGapDetected: false,
@@ -567,6 +670,21 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case "TURN_ACCEPTED": {
       const resp = action.response;
+      const existingTurn = state.turns.find((t) => t.id === resp.turn.id);
+      const turnAlreadyTerminal = existingTurn
+        ? TERMINAL_TURN_STATUSES.has(existingTurn.status)
+        : false;
+      const mergedTurn = existingTurn
+        ? {
+            ...resp.turn,
+            status: existingTurn.status,
+            ended_at: existingTurn.ended_at,
+            input_tokens: existingTurn.input_tokens ?? resp.turn.input_tokens,
+            output_tokens: existingTurn.output_tokens ?? resp.turn.output_tokens,
+            error_code: existingTurn.error_code ?? resp.turn.error_code,
+          }
+        : resp.turn;
+
       let nextMessages = upsertMessage(state.messages, resp.user_message);
       const existingAssistant = nextMessages.find((m) => m.id === resp.assistant_message_id);
       if (existingAssistant) {
@@ -592,12 +710,15 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
       let nextState: SessionState = {
         ...state,
-        activeSession: resp.session,
-        sessions: upsertSummaryInList(state.sessions, resp.session),
+        activeSession: turnAlreadyTerminal ? state.activeSession : resp.session,
+        sessions: upsertSummaryInList(
+          state.sessions,
+          turnAlreadyTerminal && state.activeSession ? state.activeSession : resp.session
+        ),
         messages: nextMessages,
-        turns: upsertTurn(state.turns, resp.turn),
-        activeTurnId: resp.turn.id,
-        streamingMessageId: resp.assistant_message_id,
+        turns: upsertTurn(state.turns, mergedTurn),
+        activeTurnId: turnAlreadyTerminal ? null : resp.turn.id,
+        streamingMessageId: turnAlreadyTerminal ? null : resp.assistant_message_id,
         bufferedEventsByTurn: remainingBuffer,
         isCancelling: false,
       };
@@ -614,6 +735,18 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case "SET_COMPACT_SUMMARY":
       return { ...state, latestSummary: action.summary };
+
+    case "SET_AGENT_RECORDS":
+      return { ...state, toolRuns: action.toolRuns, patches: action.patches };
+
+    case "UPSERT_PATCH": {
+      const idx = state.patches.findIndex((p) => p.id === action.patch.id);
+      const patches =
+        idx >= 0
+          ? state.patches.map((p, i) => (i === idx ? action.patch : p))
+          : [...state.patches, action.patch];
+      return { ...state, patches };
+    }
 
     case "CLEAR_SEQUENCE_GAP":
       return { ...state, sequenceGapDetected: false };

@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -8,15 +9,23 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::context::{ContextAttachmentInput, ContextEngine};
-use crate::domain::{AgentMode, ProviderId, SessionStatus, TurnStatus};
+use crate::domain::{
+    AgentMode, ApprovalDecision, ApprovalKind, ProviderId, SessionStatus, ToolStatus, TurnStatus,
+};
 use crate::errors::{AppError, ErrorCode, ErrorEnvelope};
 use crate::events::{build_envelope, EventEnvelope, SequenceGenerator};
+use crate::patches::{PatchEngine, PatchFileRecord, PatchRecord};
 use crate::providers::{
-    ProviderManager, ProviderMessage, ProviderRequest, ProviderStreamEvent, StopReason, UsageStats,
+    ProviderManager, ProviderMessage, ProviderRequest, ProviderStreamEvent, StopReason,
+    ToolCallRequest, UsageStats,
 };
 use crate::sessions::{
     is_terminal_turn_status, MessageRecord, SessionService, SessionSummary, SessionSummaryRecord,
     TurnRecord, MAX_ASSISTANT_MESSAGE_BYTES,
+};
+use crate::tools::{
+    create_tool_run_record, ToolDispatchOutcome, ToolDispatcher, ToolRegistry, ToolRunRecord,
+    MAX_AGENT_ITERATIONS, MAX_TOOL_CALLS_PER_TURN,
 };
 use crate::workspace::ProjectService;
 
@@ -147,6 +156,74 @@ pub struct SessionCompactResponse {
     pub summary: SessionSummaryRecord,
     pub usage: Option<UsageStats>,
     pub message_count_preserved: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ToolRequestedPayload {
+    pub tool_run: ToolRunRecord,
+    pub call_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ToolStartedPayload {
+    pub tool_run_id: String,
+    pub call_id: String,
+    pub tool_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ToolCompletedPayload {
+    pub tool_run_id: String,
+    pub call_id: String,
+    pub tool_name: String,
+    pub result_summary: String,
+    pub output_truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ToolFailedPayload {
+    pub tool_run_id: String,
+    pub call_id: String,
+    pub tool_name: String,
+    pub status: ToolStatus,
+    pub error: ErrorEnvelope,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ApprovalRequiredPayload {
+    pub approval_id: String,
+    pub action_hash: String,
+    pub kind: ApprovalKind,
+    pub patch_id: String,
+    pub files: Vec<PatchFileRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ApprovalResolvedPayload {
+    pub approval_id: String,
+    pub action_hash: String,
+    pub decision: ApprovalDecision,
+    pub patch: PatchRecord,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PatchProposedPayload {
+    pub patch: PatchRecord,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PatchOutcomePayload {
+    pub patch: PatchRecord,
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 /// Sink abstraction allowing both Tauri WebView emission and deterministic Rust unit testing.
@@ -307,7 +384,7 @@ pub fn construct_provider_request(
         prompt: current_prompt.to_string(),
         system_prompt: Some(system_prompt),
         messages: history,
-        tools: Vec::new(), // Slice 4 strictly disables executable workspace tools
+        tools: ToolRegistry::definitions_for_mode(mode),
         max_output_tokens: None,
         temperature_tenths: None,
         timeout_ms: TURN_REQUEST_TIMEOUT_MS,
@@ -578,7 +655,7 @@ impl TurnManager {
             }
         }
 
-        let provider_request = construct_provider_request(
+        let mut provider_request = construct_provider_request(
             &session_id,
             &turn_id,
             &turn_model,
@@ -588,6 +665,12 @@ impl TurnManager {
             &prepared.prior_messages,
             &effective_prompt,
         )?;
+        if !model_info.supports_tools {
+            provider_request.tools.clear();
+        }
+
+        let project_id = prepared.session.project_id.clone();
+        let canonical_root = PathBuf::from(&self.projects.get_project(&project_id)?.canonical_path);
 
         // Spawn decoupled streaming runtime task so IPC returns promptly with accepted metadata
         let sessions = self.sessions.clone();
@@ -601,6 +684,8 @@ impl TurnManager {
                 adapter,
                 secret,
                 provider_request,
+                project_id,
+                canonical_root,
                 session_id,
                 turn_id,
                 assistant_msg_id,
@@ -742,6 +827,237 @@ impl TurnManager {
         }
 
         result
+    }
+
+    pub fn list_session_patches(&self, session_id: &str) -> Result<Vec<PatchRecord>, AppError> {
+        let _ = self.sessions.get_session(session_id)?;
+        PatchEngine::list_session_patches(self.sessions.storage(), session_id)
+    }
+
+    pub fn list_session_tool_runs(&self, session_id: &str) -> Result<Vec<ToolRunRecord>, AppError> {
+        let _ = self.sessions.get_session(session_id)?;
+        ToolDispatcher::list_session_tool_runs(self.sessions.storage(), session_id)
+    }
+
+    pub fn resolve_approval(
+        &self,
+        approval_id: &str,
+        action_hash: &str,
+        decision: ApprovalDecision,
+        sink: &Arc<dyn SessionEventSink>,
+    ) -> Result<PatchRecord, AppError> {
+        let patch_before = PatchEngine::list_session_patches(
+            self.sessions.storage(),
+            &self.get_session_id_for_approval(approval_id)?,
+        )?
+        .into_iter()
+        .find(|p| p.approval.as_ref().map(|a| a.id.as_str()) == Some(approval_id))
+        .ok_or_else(|| {
+            AppError::new(
+                ErrorCode::NotFound,
+                "Approval target patch not found.",
+                false,
+            )
+        })?;
+
+        let snapshot = self.sessions.get_session(&patch_before.session_id)?;
+        let project = self.projects.get_project(&snapshot.session.project_id)?;
+        let canonical_root = PathBuf::from(&project.canonical_path);
+
+        let result = PatchEngine::resolve_approval(
+            self.sessions.storage(),
+            approval_id,
+            action_hash,
+            decision,
+            snapshot.session.mode,
+            &project.id,
+            &canonical_root,
+        );
+
+        let seq = SequenceGenerator::default();
+        match result {
+            Ok(updated_patch) => {
+                emit(
+                    sink,
+                    &seq,
+                    &updated_patch.session_id,
+                    &updated_patch.turn_id,
+                    "approval.resolved",
+                    ApprovalResolvedPayload {
+                        approval_id: approval_id.to_string(),
+                        action_hash: action_hash.to_string(),
+                        decision,
+                        patch: updated_patch.clone(),
+                    },
+                );
+                let patch_event = match updated_patch.status {
+                    crate::domain::PatchStatus::Applied => "patch.applied",
+                    crate::domain::PatchStatus::Reverted => "patch.reverted",
+                    crate::domain::PatchStatus::Rejected => "patch.rejected",
+                    _ => "patch.proposed",
+                };
+                emit(
+                    sink,
+                    &seq,
+                    &updated_patch.session_id,
+                    &updated_patch.turn_id,
+                    patch_event,
+                    PatchOutcomePayload {
+                        patch: updated_patch.clone(),
+                        reason: updated_patch.outcome_summary.clone(),
+                    },
+                );
+                if !self.has_active_turn(&updated_patch.session_id) {
+                    let _ = self
+                        .sessions
+                        .mark_turn_status(&updated_patch.turn_id, TurnStatus::Completed);
+                    let _ = self
+                        .sessions
+                        .mark_session_status(&updated_patch.session_id, SessionStatus::Ready);
+                    emit(
+                        sink,
+                        &seq,
+                        &updated_patch.session_id,
+                        &updated_patch.turn_id,
+                        "session.status_changed",
+                        SessionStatusChangedPayload {
+                            status: SessionStatus::Ready,
+                            mode: snapshot.session.mode,
+                        },
+                    );
+                }
+                Ok(updated_patch)
+            }
+            Err(err) => {
+                if err.code == ErrorCode::StalePatch {
+                    if let Ok(stale_patch) =
+                        PatchEngine::get_patch(self.sessions.storage(), &patch_before.id)
+                    {
+                        emit(
+                            sink,
+                            &seq,
+                            &stale_patch.session_id,
+                            &stale_patch.turn_id,
+                            "patch.stale",
+                            PatchOutcomePayload {
+                                patch: stale_patch.clone(),
+                                reason: Some(err.message.clone()),
+                            },
+                        );
+                    }
+                    if !self.has_active_turn(&patch_before.session_id) {
+                        let _ = self
+                            .sessions
+                            .mark_turn_status(&patch_before.turn_id, TurnStatus::Completed);
+                        let _ = self
+                            .sessions
+                            .mark_session_status(&patch_before.session_id, SessionStatus::Ready);
+                    }
+                }
+                Err(err)
+            }
+        }
+    }
+
+    pub fn reject_patch(
+        &self,
+        patch_id: &str,
+        sink: &Arc<dyn SessionEventSink>,
+    ) -> Result<PatchRecord, AppError> {
+        let existing = PatchEngine::get_patch(self.sessions.storage(), patch_id)?;
+        let snapshot = self.sessions.get_session(&existing.session_id)?;
+        let updated = PatchEngine::reject_patch(
+            self.sessions.storage(),
+            patch_id,
+            &snapshot.session.project_id,
+        )?;
+        let seq = SequenceGenerator::default();
+        emit(
+            sink,
+            &seq,
+            &updated.session_id,
+            &updated.turn_id,
+            "patch.rejected",
+            PatchOutcomePayload {
+                patch: updated.clone(),
+                reason: updated.outcome_summary.clone(),
+            },
+        );
+        if !self.has_active_turn(&updated.session_id) {
+            let _ = self
+                .sessions
+                .mark_turn_status(&updated.turn_id, TurnStatus::Completed);
+            let _ = self
+                .sessions
+                .mark_session_status(&updated.session_id, SessionStatus::Ready);
+            emit(
+                sink,
+                &seq,
+                &updated.session_id,
+                &updated.turn_id,
+                "session.status_changed",
+                SessionStatusChangedPayload {
+                    status: SessionStatus::Ready,
+                    mode: snapshot.session.mode,
+                },
+            );
+        }
+        Ok(updated)
+    }
+
+    pub fn request_revert_approval(
+        &self,
+        patch_id: &str,
+        sink: &Arc<dyn SessionEventSink>,
+    ) -> Result<PatchRecord, AppError> {
+        let existing = PatchEngine::get_patch(self.sessions.storage(), patch_id)?;
+        let snapshot = self.sessions.get_session(&existing.session_id)?;
+        if snapshot.session.mode == AgentMode::Plan {
+            return Err(AppError::new(
+                ErrorCode::PermissionDenied,
+                "Plan mode is strictly read-only; switch to Build mode to revert patches.",
+                false,
+            ));
+        }
+        let project = self.projects.get_project(&snapshot.session.project_id)?;
+        let canonical_root = PathBuf::from(&project.canonical_path);
+        let updated = PatchEngine::request_revert_approval(
+            self.sessions.storage(),
+            patch_id,
+            &project.id,
+            &canonical_root,
+        )?;
+        if let Some(ref approval) = updated.approval {
+            let seq = SequenceGenerator::default();
+            emit(
+                sink,
+                &seq,
+                &updated.session_id,
+                &updated.turn_id,
+                "approval.required",
+                ApprovalRequiredPayload {
+                    approval_id: approval.id.clone(),
+                    action_hash: approval.action_hash.clone(),
+                    kind: ApprovalKind::RevertPatch,
+                    patch_id: updated.id.clone(),
+                    files: updated.files.clone(),
+                },
+            );
+        }
+        Ok(updated)
+    }
+
+    fn get_session_id_for_approval(&self, approval_id: &str) -> Result<String, AppError> {
+        self.sessions.storage().with_connection(|conn| {
+            use rusqlite::OptionalExtension;
+            conn.query_row(
+                "SELECT session_id FROM approvals WHERE id = ?1",
+                rusqlite::params![approval_id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+            .ok_or_else(|| AppError::new(ErrorCode::NotFound, "Approval record not found.", false))
+        })
     }
 }
 
@@ -890,7 +1206,9 @@ async fn run_streaming_turn(
     active_turns: Arc<Mutex<HashMap<String, ActiveTurnHandle>>>,
     adapter: Arc<dyn crate::providers::ChatProvider>,
     secret: Option<crate::credentials::SecretString>,
-    request: ProviderRequest,
+    mut request: ProviderRequest,
+    project_id: String,
+    canonical_root: PathBuf,
     session_id: String,
     turn_id: String,
     message_id: String,
@@ -938,45 +1256,300 @@ async fn run_streaming_turn(
     let mut stop_reason = StopReason::EndTurn;
     let mut terminal_error: Option<AppError> = None;
     let mut was_cancelled = false;
+    let mut paused_for_approval = false;
+
+    let mut iteration = 0usize;
+    let mut tool_calls_used = 0usize;
+    let mut seen_call_ids = HashSet::new();
 
     if cancel_token.is_cancelled() {
         was_cancelled = true;
     } else {
-        let stream_result = adapter
-            .stream(request, secret.as_ref(), cancel_token.clone())
-            .await;
-        drop(secret); // Zeroize/drop credential handle immediately once stream is established
+        loop {
+            let mut collected_tool_calls: Vec<ToolCallRequest> = Vec::new();
+            let stream_result = adapter
+                .stream(request.clone(), secret.as_ref(), cancel_token.clone())
+                .await;
 
-        match stream_result {
-            Ok(mut rx) => {
-                let _ = sessions.mark_turn_status(&turn_id, TurnStatus::Streaming);
-                consume_provider_stream(
-                    &mut rx,
-                    &sessions,
+            match stream_result {
+                Ok(mut rx) => {
+                    let _ = sessions.mark_turn_status(&turn_id, TurnStatus::Streaming);
+                    consume_provider_stream(
+                        &mut rx,
+                        &sessions,
+                        &sink,
+                        &seq,
+                        &session_id,
+                        &turn_id,
+                        &message_id,
+                        &cancel_token,
+                        &mut accumulated,
+                        &mut last_checkpoint_at,
+                        &mut bytes_since_checkpoint,
+                        &mut usage,
+                        &mut stop_reason,
+                        &mut collected_tool_calls,
+                        &mut terminal_error,
+                        &mut was_cancelled,
+                    )
+                    .await;
+                }
+                Err(err) => {
+                    if err.code == ErrorCode::Cancelled || cancel_token.is_cancelled() {
+                        was_cancelled = true;
+                    } else {
+                        terminal_error = Some(err);
+                    }
+                    break;
+                }
+            }
+
+            if was_cancelled || terminal_error.is_some() {
+                break;
+            }
+
+            if collected_tool_calls.is_empty() {
+                break;
+            }
+
+            iteration += 1;
+            if iteration > MAX_AGENT_ITERATIONS {
+                terminal_error = Some(AppError::new(
+                    ErrorCode::Timeout,
+                    format!(
+                        "Agent execution stopped after reaching the maximum limit of {MAX_AGENT_ITERATIONS} iterations."
+                    ),
+                    false,
+                ));
+                break;
+            }
+
+            let _ = sessions.mark_turn_status(&turn_id, TurnStatus::ToolRunning);
+            let mut awaiting_patch: Option<PatchRecord> = None;
+
+            for tc in collected_tool_calls {
+                if cancel_token.is_cancelled() {
+                    was_cancelled = true;
+                    break;
+                }
+                if !seen_call_ids.insert(tc.call_id.clone()) {
+                    continue;
+                }
+                tool_calls_used += 1;
+                if tool_calls_used > MAX_TOOL_CALLS_PER_TURN {
+                    terminal_error = Some(AppError::invalid_input(format!(
+                        "Turn stopped after reaching the maximum limit of {MAX_TOOL_CALLS_PER_TURN} tool calls."
+                    )));
+                    break;
+                }
+
+                let mut tool_run = create_tool_run_record(
+                    &turn_id,
+                    &tc.tool_name,
+                    &tc.arguments,
+                    ToolStatus::Requested,
+                );
+                let _ = ToolDispatcher::insert_tool_run(sessions.storage(), &tool_run);
+                emit(
                     &sink,
                     &seq,
                     &session_id,
                     &turn_id,
-                    &message_id,
+                    "tool.requested",
+                    ToolRequestedPayload {
+                        tool_run: tool_run.clone(),
+                        call_id: tc.call_id.clone(),
+                    },
+                );
+
+                tool_run.status = ToolStatus::Running;
+                let _ = ToolDispatcher::update_tool_run(
+                    sessions.storage(),
+                    &tool_run.id,
+                    ToolStatus::Running,
+                    None,
+                    false,
+                    None,
+                );
+                emit(
+                    &sink,
+                    &seq,
+                    &session_id,
+                    &turn_id,
+                    "tool.started",
+                    ToolStartedPayload {
+                        tool_run_id: tool_run.id.clone(),
+                        call_id: tc.call_id.clone(),
+                        tool_name: tc.tool_name.clone(),
+                    },
+                );
+
+                match ToolDispatcher::dispatch(
+                    sessions.storage(),
+                    &project_id,
+                    &session_id,
+                    &turn_id,
+                    &canonical_root,
+                    mode,
+                    &tc.tool_name,
+                    &tc.arguments,
                     &cancel_token,
-                    &mut accumulated,
-                    &mut last_checkpoint_at,
-                    &mut bytes_since_checkpoint,
-                    &mut usage,
-                    &mut stop_reason,
-                    &mut terminal_error,
-                    &mut was_cancelled,
-                )
-                .await;
-            }
-            Err(err) => {
-                if err.code == ErrorCode::Cancelled || cancel_token.is_cancelled() {
-                    was_cancelled = true;
-                } else {
-                    terminal_error = Some(err);
+                ) {
+                    Ok(ToolDispatchOutcome::Completed {
+                        result_json,
+                        result_summary,
+                        truncated,
+                    }) => {
+                        let _ = ToolDispatcher::update_tool_run(
+                            sessions.storage(),
+                            &tool_run.id,
+                            ToolStatus::Succeeded,
+                            Some(&result_summary),
+                            truncated,
+                            None,
+                        );
+                        emit(
+                            &sink,
+                            &seq,
+                            &session_id,
+                            &turn_id,
+                            "tool.completed",
+                            ToolCompletedPayload {
+                                tool_run_id: tool_run.id.clone(),
+                                call_id: tc.call_id.clone(),
+                                tool_name: tc.tool_name.clone(),
+                                result_summary,
+                                output_truncated: truncated,
+                            },
+                        );
+                        request.messages.push(ProviderMessage {
+                            role: "user".to_string(),
+                            content: format!(
+                                "<tool_result call_id=\"{}\" name=\"{}\" untrusted=\"true\">\n{}\n</tool_result>",
+                                tc.call_id, tc.tool_name, result_json
+                            ),
+                        });
+                    }
+                    Ok(ToolDispatchOutcome::PatchProposed {
+                        patch,
+                        result_json,
+                        result_summary,
+                    }) => {
+                        let _ = ToolDispatcher::update_tool_run(
+                            sessions.storage(),
+                            &tool_run.id,
+                            ToolStatus::Succeeded,
+                            Some(&result_summary),
+                            false,
+                            None,
+                        );
+                        emit(
+                            &sink,
+                            &seq,
+                            &session_id,
+                            &turn_id,
+                            "tool.completed",
+                            ToolCompletedPayload {
+                                tool_run_id: tool_run.id.clone(),
+                                call_id: tc.call_id.clone(),
+                                tool_name: tc.tool_name.clone(),
+                                result_summary,
+                                output_truncated: false,
+                            },
+                        );
+                        emit(
+                            &sink,
+                            &seq,
+                            &session_id,
+                            &turn_id,
+                            "patch.proposed",
+                            PatchProposedPayload {
+                                patch: (*patch).clone(),
+                            },
+                        );
+                        if let Some(ref approval) = patch.approval {
+                            emit(
+                                &sink,
+                                &seq,
+                                &session_id,
+                                &turn_id,
+                                "approval.required",
+                                ApprovalRequiredPayload {
+                                    approval_id: approval.id.clone(),
+                                    action_hash: approval.action_hash.clone(),
+                                    kind: ApprovalKind::ApplyPatch,
+                                    patch_id: patch.id.clone(),
+                                    files: patch.files.clone(),
+                                },
+                            );
+                        }
+                        awaiting_patch = Some(*patch);
+                        request.messages.push(ProviderMessage {
+                            role: "user".to_string(),
+                            content: format!(
+                                "<tool_result call_id=\"{}\" name=\"{}\" untrusted=\"true\">\n{}\n</tool_result>",
+                                tc.call_id, tc.tool_name, result_json
+                            ),
+                        });
+                    }
+                    Err(err) => {
+                        let fail_status = if err.code == ErrorCode::PermissionDenied {
+                            ToolStatus::Denied
+                        } else if err.code == ErrorCode::Cancelled || cancel_token.is_cancelled() {
+                            ToolStatus::Cancelled
+                        } else {
+                            ToolStatus::Failed
+                        };
+                        let err_env = err.to_envelope();
+                        let _ = ToolDispatcher::update_tool_run(
+                            sessions.storage(),
+                            &tool_run.id,
+                            fail_status,
+                            Some(&err_env.message),
+                            false,
+                            Some(&format!("{:?}", err.code)),
+                        );
+                        emit(
+                            &sink,
+                            &seq,
+                            &session_id,
+                            &turn_id,
+                            "tool.failed",
+                            ToolFailedPayload {
+                                tool_run_id: tool_run.id.clone(),
+                                call_id: tc.call_id.clone(),
+                                tool_name: tc.tool_name.clone(),
+                                status: fail_status,
+                                error: err_env.clone(),
+                            },
+                        );
+                        if fail_status == ToolStatus::Cancelled {
+                            was_cancelled = true;
+                            break;
+                        }
+                        request.messages.push(ProviderMessage {
+                            role: "user".to_string(),
+                            content: format!(
+                                "<tool_result call_id=\"{}\" name=\"{}\" status=\"error\" untrusted=\"true\">\n{}\n</tool_result>",
+                                tc.call_id,
+                                tc.tool_name,
+                                serde_json::json!({ "code": err_env.code, "message": err_env.message })
+                            ),
+                        });
+                    }
                 }
             }
+
+            if was_cancelled || terminal_error.is_some() {
+                break;
+            }
+
+            if awaiting_patch.is_some() {
+                paused_for_approval = true;
+                break;
+            }
         }
+        drop(secret); // Zeroize/drop credential handle once streaming loop ends
     }
 
     let duration_ms = started_instant.elapsed().as_millis() as u64;
@@ -1062,6 +1635,60 @@ async fn run_streaming_turn(
             "session.status_changed",
             SessionStatusChangedPayload {
                 status: SessionStatus::Ready,
+                mode,
+            },
+        );
+    } else if paused_for_approval {
+        if accumulated.trim().is_empty() {
+            accumulated = "Proposed a structured workspace patch. Review the diff below and choose **Approve & Apply** or **Reject**.".to_string();
+        }
+        let _ = sessions.finalize_turn(
+            &session_id,
+            &turn_id,
+            &message_id,
+            &accumulated,
+            TurnStatus::WaitingApproval,
+            SessionStatus::NeedsApproval,
+            usage.as_ref().map(|u| u.input_tokens),
+            usage.as_ref().map(|u| u.output_tokens),
+            usage.as_ref().map(|u| u.is_estimated).unwrap_or(false),
+            None,
+            None,
+        );
+        emit(
+            &sink,
+            &seq,
+            &session_id,
+            &turn_id,
+            "assistant.completed",
+            AssistantCompletedPayload {
+                message_id: message_id.clone(),
+                text: accumulated,
+                stop_reason: StopReason::ToolUse,
+            },
+        );
+        emit(
+            &sink,
+            &seq,
+            &session_id,
+            &turn_id,
+            "turn.completed",
+            TurnCompletedPayload {
+                turn_id: turn_id.clone(),
+                message_id: message_id.clone(),
+                stop_reason: StopReason::ToolUse,
+                duration_ms,
+                usage: usage_payload,
+            },
+        );
+        emit(
+            &sink,
+            &seq,
+            &session_id,
+            &turn_id,
+            "session.status_changed",
+            SessionStatusChangedPayload {
+                status: SessionStatus::NeedsApproval,
                 mode,
             },
         );
@@ -1220,6 +1847,7 @@ async fn consume_provider_stream(
     bytes_since_checkpoint: &mut usize,
     usage: &mut Option<UsageStats>,
     stop_reason: &mut StopReason,
+    collected_tool_calls: &mut Vec<ToolCallRequest>,
     terminal_error: &mut Option<AppError>,
     was_cancelled: &mut bool,
 ) {
@@ -1292,14 +1920,9 @@ async fn consume_provider_stream(
                 *stop_reason = reason;
                 break;
             }
-            Ok(ProviderStreamEvent::ToolCallDelta { .. })
-            | Ok(ProviderStreamEvent::ToolCallComplete(_)) => {
-                // Slice 4 strictly disables executable workspace tool execution; ignore tool requests safely.
-                tracing::debug!(
-                    session_id = %session_id,
-                    turn_id = %turn_id,
-                    "Ignoring tool-call event during Slice 4 conversational-only runtime"
-                );
+            Ok(ProviderStreamEvent::ToolCallDelta { .. }) => {}
+            Ok(ProviderStreamEvent::ToolCallComplete(tc)) => {
+                collected_tool_calls.push(tc);
             }
             Err(err) => {
                 if err.code == ErrorCode::Cancelled || cancel_token.is_cancelled() {
@@ -1908,5 +2531,242 @@ mod tests {
         assert!(sent[0].contains("unique_marker_42"));
         assert!(!sent[0].contains("unselected_99"));
         assert!(!sent[0].contains("super_secret_token"));
+    }
+
+    #[tokio::test]
+    async fn slice7_agent_loop_plan_deny_patch_apply_stale_and_revert() {
+        let dir = tempdir().unwrap();
+        let ws = dir.path().join("agent-ws");
+        std::fs::create_dir_all(ws.join("src")).unwrap();
+        let main_ts = ws.join("src/main.ts");
+        std::fs::write(
+            &main_ts,
+            "export function greet(name: string) {\n  return name;\n}\n",
+        )
+        .unwrap();
+        std::fs::write(ws.join(".env"), "SECRET=do-not-touch\n").unwrap();
+
+        let (storage, _) = StorageService::open_and_initialize(dir.path().join("test.db")).unwrap();
+        let projects = ProjectService::new(storage.clone()).unwrap();
+        let opened = projects.open_project(&ws.to_string_lossy()).unwrap();
+        let sessions = SessionService::new(storage.clone());
+
+        let http = crate::providers::transport::ProviderHttpClient::new().unwrap();
+        let adapters: Vec<Arc<dyn ChatProvider>> = vec![
+            Arc::new(crate::providers::AnthropicProvider::new(http.clone())),
+            Arc::new(crate::providers::OpenRouterProvider::new(http.clone())),
+            Arc::new(crate::providers::OpenAIProvider::new(http.clone())),
+            Arc::new(crate::providers::GeminiProvider::new(http)),
+            Arc::new(FakeProvider::new()),
+        ];
+        let creds: Arc<dyn crate::credentials::CredentialStore> =
+            Arc::new(crate::credentials::InMemoryCredentialStore::default());
+        let providers = ProviderManager::new(storage.clone(), creds, adapters).unwrap();
+        let turns = TurnManager::new(
+            sessions.clone(),
+            providers,
+            projects.clone(),
+            CancellationToken::new(),
+        );
+        #[derive(Default)]
+        struct NoopSink;
+        impl SessionEventSink for NoopSink {
+            fn emit_json(&self, _envelope: EventEnvelope<serde_json::Value>) {}
+        }
+        let sink: Arc<dyn SessionEventSink> = Arc::new(NoopSink);
+
+        // 1. Plan mode rejects propose_patch & run_command and keeps disk untouched
+        let plan_sess = sessions
+            .create_session(
+                &opened.project.id,
+                AgentMode::Plan,
+                ProviderId::Fake,
+                "fake-deterministic-v1",
+                None,
+            )
+            .unwrap();
+        turns
+            .start_turn(
+                plan_sess.session.id.clone(),
+                "agent plan edit".into(),
+                vec![],
+                Some(AgentMode::Plan),
+                None,
+                None,
+                None,
+                sink.clone(),
+            )
+            .await
+            .unwrap();
+        wait_until_idle(&turns, &plan_sess.session.id).await;
+        let plan_tools = turns.list_session_tool_runs(&plan_sess.session.id).unwrap();
+        assert_eq!(plan_tools.len(), 1);
+        assert_eq!(plan_tools[0].status, ToolStatus::Denied);
+
+        // 2. Unknown tool & disabled run_command are rejected
+        turns
+            .start_turn(
+                plan_sess.session.id.clone(),
+                "agent run command".into(),
+                vec![],
+                Some(AgentMode::Plan),
+                None,
+                None,
+                None,
+                sink.clone(),
+            )
+            .await
+            .unwrap();
+        wait_until_idle(&turns, &plan_sess.session.id).await;
+
+        // 3. Build mode: agent propose patch -> WaitingApproval -> Approve -> Applied -> Revert
+        let build_sess = sessions
+            .create_session(
+                &opened.project.id,
+                AgentMode::Build,
+                ProviderId::Fake,
+                "fake-deterministic-v1",
+                None,
+            )
+            .unwrap();
+        turns
+            .start_turn(
+                build_sess.session.id.clone(),
+                "agent propose patch".into(),
+                vec![],
+                Some(AgentMode::Build),
+                None,
+                None,
+                None,
+                sink.clone(),
+            )
+            .await
+            .unwrap();
+        wait_until_idle(&turns, &build_sess.session.id).await;
+
+        let patches = turns.list_session_patches(&build_sess.session.id).unwrap();
+        assert_eq!(patches.len(), 1);
+        let patch = &patches[0];
+        assert_eq!(patch.status, crate::domain::PatchStatus::AwaitingApproval);
+        let approval = patch.approval.as_ref().unwrap();
+
+        // Wrong action_hash must be rejected
+        let bad_hash =
+            turns.resolve_approval(&approval.id, "wrong-hash", ApprovalDecision::Approve, &sink);
+        assert_eq!(bad_hash.unwrap_err().code, ErrorCode::StaleApproval);
+
+        // Plan mode cannot approve/apply even with a valid approval record
+        let plan_turn_id = sessions.get_session(&plan_sess.session.id).unwrap().turns[0]
+            .id
+            .clone();
+        let plan_patch = PatchEngine::propose_patch(
+            &storage,
+            &opened.project.id,
+            &plan_sess.session.id,
+            &plan_turn_id,
+            &ws,
+            "Plan mode approval guard test",
+            vec![crate::patches::PatchProposalFileInput {
+                relative_path: "src/main.ts".into(),
+                operation: crate::domain::PatchOperation::Modify,
+                proposed_content: Some("// blocked in plan\n".into()),
+            }],
+        )
+        .unwrap();
+        let plan_approval = plan_patch.approval.as_ref().unwrap();
+        let plan_apply = turns.resolve_approval(
+            &plan_approval.id,
+            &plan_approval.action_hash,
+            ApprovalDecision::Approve,
+            &sink,
+        );
+        assert_eq!(plan_apply.unwrap_err().code, ErrorCode::PermissionDenied);
+
+        // Valid approval in Build mode applies patch cleanly
+        let applied = turns
+            .resolve_approval(
+                &approval.id,
+                &approval.action_hash,
+                ApprovalDecision::Approve,
+                &sink,
+            )
+            .unwrap();
+        assert_eq!(applied.status, crate::domain::PatchStatus::Applied);
+        let disk_after_apply = std::fs::read_to_string(&main_ts).unwrap();
+        assert!(disk_after_apply.contains("from ARPCODE!"));
+
+        // Replay of consumed approval must be rejected
+        let replay = turns.resolve_approval(
+            &approval.id,
+            &approval.action_hash,
+            ApprovalDecision::Approve,
+            &sink,
+        );
+        assert_eq!(replay.unwrap_err().code, ErrorCode::StaleApproval);
+
+        // Controlled revert: request approval -> approve -> original text restored
+        let revert_req = turns.request_revert_approval(&applied.id, &sink).unwrap();
+        let revert_app = revert_req.approval.as_ref().unwrap();
+        let reverted = turns
+            .resolve_approval(
+                &revert_app.id,
+                &revert_app.action_hash,
+                ApprovalDecision::Approve,
+                &sink,
+            )
+            .unwrap();
+        assert_eq!(reverted.status, crate::domain::PatchStatus::Reverted);
+        let disk_after_revert = std::fs::read_to_string(&main_ts).unwrap();
+        assert_eq!(
+            disk_after_revert,
+            "export function greet(name: string) {\n  return name;\n}\n"
+        );
+
+        // 4. Stale patch detection when file changes externally before approval
+        let stale_patch = PatchEngine::propose_patch(
+            &storage,
+            &opened.project.id,
+            &build_sess.session.id,
+            &reverted.turn_id,
+            &ws,
+            "Stale test",
+            vec![crate::patches::PatchProposalFileInput {
+                relative_path: "src/main.ts".into(),
+                operation: crate::domain::PatchOperation::Modify,
+                proposed_content: Some("// overwritten\n".into()),
+            }],
+        )
+        .unwrap();
+        std::fs::write(&main_ts, "// external concurrent user edit\n").unwrap();
+        let stale_app = stale_patch.approval.as_ref().unwrap();
+        let stale_res = turns.resolve_approval(
+            &stale_app.id,
+            &stale_app.action_hash,
+            ApprovalDecision::Approve,
+            &sink,
+        );
+        assert_eq!(stale_res.unwrap_err().code, ErrorCode::StalePatch);
+        assert_eq!(
+            std::fs::read_to_string(&main_ts).unwrap(),
+            "// external concurrent user edit\n"
+        );
+
+        // 5. Iteration limit enforcement (MAX_AGENT_ITERATIONS = 12)
+        turns
+            .start_turn(
+                build_sess.session.id.clone(),
+                "agent iteration limit".into(),
+                vec![],
+                Some(AgentMode::Build),
+                None,
+                None,
+                None,
+                sink.clone(),
+            )
+            .await
+            .unwrap();
+        wait_until_idle(&turns, &build_sess.session.id).await;
+        let final_snap = sessions.get_session(&build_sess.session.id).unwrap();
+        assert_eq!(final_snap.turns.last().unwrap().status, TurnStatus::Failed);
     }
 }

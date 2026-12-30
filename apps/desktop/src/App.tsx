@@ -24,6 +24,11 @@ const GitDiffDialog = lazy(() =>
 const CompactionDialog = lazy(() =>
   import("./features/conversation/CompactionDialog").then((m) => ({ default: m.CompactionDialog }))
 );
+const PatchHistoryDialog = lazy(() =>
+  import("./features/conversation/PatchHistoryDialog").then((m) => ({
+    default: m.PatchHistoryDialog,
+  }))
+);
 const SessionHistory = lazy(() =>
   import("./features/conversation/SessionHistory").then((m) => ({ default: m.SessionHistory }))
 );
@@ -58,6 +63,7 @@ function AppShell() {
   const [diffError, setDiffError] = useState<ErrorEnvelope | null>(null);
   const [compactOpen, setCompactOpen] = useState(false);
   const [compactError, setCompactError] = useState<ErrorEnvelope | null>(null);
+  const [patchHistoryOpen, setPatchHistoryOpen] = useState(false);
   const [commandFeedback, setCommandFeedback] = useState<string | null>(null);
 
   // Command Palette "Project Context (@)" tab search state
@@ -285,6 +291,9 @@ function AppShell() {
           messages={sessionState.messages}
           turns={sessionState.turns}
           turnMeta={sessionState.turnMeta}
+          toolRuns={sessionState.toolRuns}
+          patches={sessionState.patches}
+          resolvingPatch={sessionState.resolvingPatch}
           streamingMessageId={sessionState.streamingMessageId}
           isStreaming={sessionState.isStreaming}
           isCancelling={sessionState.isCancelling}
@@ -327,7 +336,11 @@ function AppShell() {
           onNewConversation={sessionState.startNewConversation}
           onGoHome={sessionState.startNewConversation}
           onOpenCommandPalette={() => setPaletteOpen(true)}
+          onOpenPatchHistory={() => setPatchHistoryOpen(true)}
           onExecuteSlashCommand={executeSlashCommand}
+          onApprovePatch={(aid, hash) => void sessionState.approvePatch(aid, hash)}
+          onRejectPatch={(pid, aid, hash) => void sessionState.rejectPatch(pid, aid, hash)}
+          onRequestRevertPatch={(pid) => void sessionState.requestRevertPatch(pid)}
           modelOpenSignal={modelOpenSignal}
           commandFeedback={commandFeedback}
           onClearCommandFeedback={() => setCommandFeedback(null)}
@@ -444,6 +457,19 @@ function AppShell() {
                 setCompactOpen(false);
               }
             }}
+          />
+        )}
+
+        {patchHistoryOpen && sessionState.activeSession && (
+          <PatchHistoryDialog
+            open={patchHistoryOpen}
+            patches={sessionState.patches}
+            mode={sessionState.activeSession.mode}
+            resolving={sessionState.resolvingPatch}
+            onApprove={(aid, hash) => void sessionState.approvePatch(aid, hash)}
+            onReject={(pid, aid, hash) => void sessionState.rejectPatch(pid, aid, hash)}
+            onRequestRevert={(pid) => void sessionState.requestRevertPatch(pid)}
+            onClose={() => setPatchHistoryOpen(false)}
           />
         )}
 

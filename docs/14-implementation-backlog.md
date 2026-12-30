@@ -95,19 +95,19 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 
 ## Phase 7 — Build tools and review (BUILD)
 
-- [ ] BUILD-001 Define tool registry (`9` tools) and schema validation.
-- [ ] BUILD-002 Implement backend Plan/Build policy state machine + atomic mode switch.
-- [ ] BUILD-003 Implement tool activity events/cards.
-- [ ] BUILD-004 Implement structured patch proposal (`propose_patch`).
-- [ ] BUILD-005 Build diff viewer and review UI.
-- [ ] BUILD-006 Implement hash-bound approval request/resolution (`approvals`).
-- [ ] BUILD-007 Implement stale-patch detection and safe `apply_patch`.
-- [ ] BUILD-008 Implement reject, tracked `revert_patch`, and audit trail.
-- [ ] BUILD-009 Implement read-only `git_status` / `git_diff` summary after changes.
-- [ ] BUILD-010 Implement bounded shell-free `run_command` with approval.
-- [ ] BUILD-011 Test process cancellation/timeout/output caps.
+- [x] BUILD-001 Define tool registry (`9` tools) and schema validation. *(Completed 2026-12-30: `ToolRegistry` & `ToolDispatcher` in `apps/desktop/src-tauri/src/tools/mod.rs` registering all 9 approved tools, enforcing `MAX_AGENT_ITERATIONS = 12`, `MAX_TOOL_CALLS_PER_TURN = 25`, `MAX_TOOL_OUTPUT_BYTES = 64 KiB`, with `run_command` disabled until Slice 8.)*
+- [x] BUILD-002 Implement backend Plan/Build policy state machine + atomic mode switch. *(Completed 2026-12-30: `ToolPermissionPolicy::authorize` enforces read-only Plan mode; `SessionService::set_mode` locks mode changes during active or `waiting_approval` turns.)*
+- [x] BUILD-003 Implement tool activity events/cards. *(Completed 2026-12-30: `tool.requested`, `tool.started`, `tool.completed`, `tool.failed` events, `tool_runs` persistence, `tool_runs_list` IPC, and `ToolActivityCard`.)*
+- [x] BUILD-004 Implement structured patch proposal (`propose_patch`). *(Completed 2026-12-30: `PatchEngine::propose_patch` with `WorkspacePathPolicy::validate_mutation_target`, ancestor reparse-point checks, `SensitiveFilePolicy` content checks, `0003_patch_file_contents.sql`.)*
+- [x] BUILD-005 Build diff viewer and review UI. *(Completed 2026-12-30: `PatchReviewCard` and lazy-loaded `PatchHistoryDialog` with accessible `+`/`-` sigils, line-level LCS diffs, and Plan-mode read-only guard.)*
+- [x] BUILD-006 Implement hash-bound approval request/resolution (`approvals`). *(Completed 2026-12-30: `compute_action_hash`, 30-min expiry, replay prevention, `approval_resolve` IPC, `approval.required`/`approval.resolved` events.)*
+- [x] BUILD-007 Implement stale-patch detection and safe `apply_patch`. *(Completed 2026-12-30: preimage hash re-check, atomic temp-file write + rename, mid-patch rollback best-effort, postimage verification, `patch.stale` emission.)*
+- [x] BUILD-008 Implement reject, tracked `revert_patch`, and audit trail. *(Completed 2026-12-30: `patch_reject`, `patch_revert` two-step approval + postimage verification, `patch_list` history.)*
+- [x] BUILD-009 Implement read-only `git_status` / `git_diff` summary after changes. *(Completed 2026-12-30: read-only `git_status` & `git_diff` tools in `ToolDispatcher` + `diff_get` without automatic Git mutations.)*
+- [ ] BUILD-010 Implement bounded shell-free `run_command` with approval. *(Scheduled for Slice 8.)*
+- [ ] BUILD-011 Test process cancellation/timeout/output caps. *(Scheduled for Slice 8.)*
 
-**Gate H:** user can review/approve patch; Plan cannot mutate; process execution is bounded/approved.
+**Gate H (Slice 7 Offline/Desktop Verified — 2026-12-30):** user can review/approve/reject/revert patches; Plan cannot mutate; `run_command` stays disabled until Slice 8.
 
 ## Phase 8 — Hardening and release (REL)
 

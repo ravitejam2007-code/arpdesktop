@@ -8,12 +8,14 @@ import type {
   GitStatusSummary,
   MessageRecord,
   ModelInfo,
+  PatchRecord,
   ProjectSummary,
   ProviderCatalogueResponse,
   ProviderConfigSummary,
   ProviderId,
   SessionSummary,
   SessionSummaryRecord,
+  ToolRunRecord,
   TurnRecord,
 } from "../../types/ipc";
 import { extractSlashCommandQuery, type SlashCommandId } from "../command-palette/commandRegistry";
@@ -31,6 +33,9 @@ interface ConversationScreenProps {
   messages: MessageRecord[];
   turns: TurnRecord[];
   turnMeta: Record<string, TurnRuntimeMeta>;
+  toolRuns?: ToolRunRecord[];
+  patches?: PatchRecord[];
+  resolvingPatch?: boolean;
   streamingMessageId: string | null;
   isStreaming: boolean;
   isCancelling: boolean;
@@ -64,7 +69,11 @@ interface ConversationScreenProps {
   onNewConversation: () => void;
   onGoHome: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenPatchHistory?: () => void;
   onExecuteSlashCommand?: (commandId: SlashCommandId) => void;
+  onApprovePatch?: (approvalId: string, actionHash: string) => void;
+  onRejectPatch?: (patchId: string, approvalId?: string, actionHash?: string) => void;
+  onRequestRevertPatch?: (patchId: string) => void;
   modelOpenSignal?: number;
   commandFeedback?: string | null;
   onClearCommandFeedback?: () => void;
@@ -79,6 +88,9 @@ export function ConversationScreen({
   messages,
   turns,
   turnMeta,
+  toolRuns = [],
+  patches = [],
+  resolvingPatch = false,
   streamingMessageId,
   isStreaming,
   isCancelling,
@@ -112,7 +124,11 @@ export function ConversationScreen({
   onNewConversation,
   onGoHome,
   onOpenCommandPalette,
+  onOpenPatchHistory,
   onExecuteSlashCommand,
+  onApprovePatch,
+  onRejectPatch,
+  onRequestRevertPatch,
   modelOpenSignal = 0,
   commandFeedback = null,
   onClearCommandFeedback,
@@ -222,6 +238,8 @@ export function ConversationScreen({
         onNewConversation={onNewConversation}
         onOpenSettings={() => onOpenSettings(selectedProvider)}
         {...(onOpenCommandPalette ? { onOpenCommandPalette } : {})}
+        patchCount={patches.length}
+        {...(onOpenPatchHistory ? { onOpenPatchHistory } : {})}
         onGoHome={onGoHome}
       />
 
@@ -231,6 +249,13 @@ export function ConversationScreen({
         turnMeta={turnMeta}
         streamingMessageId={streamingMessageId}
         latestSummary={latestSummary}
+        mode={session.mode}
+        toolRuns={toolRuns}
+        patches={patches}
+        resolvingPatch={resolvingPatch}
+        {...(onApprovePatch ? { onApprovePatch } : {})}
+        {...(onRejectPatch ? { onRejectPatch } : {})}
+        {...(onRequestRevertPatch ? { onRequestRevertPatch } : {})}
         loading={loadingSnapshot}
       />
 

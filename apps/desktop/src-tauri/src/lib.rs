@@ -6,11 +6,13 @@ pub mod domain;
 pub mod errors;
 pub mod events;
 pub mod git;
+pub mod patches;
 pub mod providers;
 pub mod runtime;
 pub mod security;
 pub mod sessions;
 pub mod storage;
+pub mod tools;
 pub mod workspace;
 
 use std::path::PathBuf;
@@ -144,6 +146,12 @@ pub fn run() {
             commands::context::workspace_read_file,
             commands::context::workspace_search_content,
             commands::diff::diff_get,
+            commands::agent::approval_resolve,
+            commands::agent::patch_apply,
+            commands::agent::patch_reject,
+            commands::agent::patch_revert,
+            commands::agent::patch_list,
+            commands::agent::tool_runs_list,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ARPCODE Tauri application");

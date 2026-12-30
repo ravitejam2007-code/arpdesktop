@@ -49,3 +49,4 @@ export {
   sessionSetModel,
   subscribeSessionEvents,
 } from "./session";
+export * from "./agent";

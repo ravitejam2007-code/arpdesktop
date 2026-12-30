@@ -5,6 +5,7 @@ import diffGetFixture from "../../../../fixtures/contracts/diff_get.json";
 import domainEnumsFixture from "../../../../fixtures/contracts/domain_enums.json";
 import errorEnvelopeFixture from "../../../../fixtures/contracts/error_envelope.json";
 import eventEnvelopeFixture from "../../../../fixtures/contracts/event_envelope.json";
+import patchProposalFixture from "../../../../fixtures/contracts/patch_proposal.json";
 import projectOpenFixture from "../../../../fixtures/contracts/project_open.json";
 import providerListFixture from "../../../../fixtures/contracts/provider_list.json";
 import providerModelsFixture from "../../../../fixtures/contracts/provider_models.json";
@@ -20,6 +21,7 @@ import {
   type ContextPreviewResponse,
   type ContextSearchResponse,
   type GitDiffResponse,
+  type PatchRecord,
   type PatchStatus,
   type ProjectOpenResponse,
   type ProviderCatalogueResponse,
@@ -131,6 +133,11 @@ describe("IPC Contract Alignment & Golden Fixtures", () => {
     const typedCompact: SessionCompactResponse = sessionCompactFixture as SessionCompactResponse;
     expect(typedCompact.summary.covered_until_sequence).toBe(4);
     expect(typedCompact.message_count_preserved).toBe(4);
+
+    const typedPatch: PatchRecord = patchProposalFixture as PatchRecord;
+    expect(typedPatch.status).toBe("awaiting_approval");
+    expect(typedPatch.approval?.action_kind).toBe("apply_patch");
+    expect(typedPatch.files[0]?.additions).toBe(1);
   });
 
   it("deduplicates repeated event_id deliveries and cleans up listener", async () => {

@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconArrowDown } from "../../components/ui/Icons";
 import type { TurnRuntimeMeta } from "../../state/sessionReducer";
-import type { MessageRecord, SessionSummaryRecord, TurnRecord } from "../../types/ipc";
+import type {
+  AgentMode,
+  MessageRecord,
+  PatchRecord,
+  SessionSummaryRecord,
+  ToolRunRecord,
+  TurnRecord,
+} from "../../types/ipc";
 import { AssistantMessage } from "./AssistantMessage";
+import { PatchReviewCard } from "./PatchReviewCard";
+import { ToolActivityCard } from "./ToolActivityCard";
 import { UserMessage } from "./UserMessage";
 
 interface ConversationTimelineProps {
@@ -11,6 +20,13 @@ interface ConversationTimelineProps {
   turnMeta: Record<string, TurnRuntimeMeta>;
   streamingMessageId: string | null;
   latestSummary?: SessionSummaryRecord | null;
+  mode?: AgentMode;
+  toolRuns?: ToolRunRecord[];
+  patches?: PatchRecord[];
+  resolvingPatch?: boolean;
+  onApprovePatch?: (approvalId: string, actionHash: string) => void;
+  onRejectPatch?: (patchId: string, approvalId?: string, actionHash?: string) => void;
+  onRequestRevertPatch?: (patchId: string) => void;
   loading?: boolean;
 }
 
@@ -22,6 +38,13 @@ export function ConversationTimeline({
   turnMeta,
   streamingMessageId,
   latestSummary = null,
+  mode = "build",
+  toolRuns = [],
+  patches = [],
+  resolvingPatch = false,
+  onApprovePatch,
+  onRejectPatch,
+  onRequestRevertPatch,
   loading = false,
 }: ConversationTimelineProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -58,7 +81,7 @@ export function ConversationTimeline({
     const el = scrollRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
-  }, [messages.length, lastMsgTextLen, streamingMessageId]);
+  }, [messages.length, lastMsgTextLen, streamingMessageId, toolRuns.length, patches.length]);
 
   const turnsById = new Map<string, TurnRecord>();
   for (const t of turns) {
@@ -110,15 +133,47 @@ export function ConversationTimeline({
                 const turn = msg.turn_id ? (turnsById.get(msg.turn_id) ?? null) : null;
                 const meta = msg.turn_id ? turnMeta[msg.turn_id] : undefined;
                 const isStreaming = streamingMessageId === msg.id;
+                const turnToolRuns = msg.turn_id
+                  ? toolRuns.filter((r) => r.turn_id === msg.turn_id)
+                  : [];
+                const turnPatches = msg.turn_id
+                  ? patches.filter((p) => p.turn_id === msg.turn_id)
+                  : [];
                 return (
-                  <AssistantMessage
-                    key={msg.id}
-                    message={msg}
-                    turn={turn}
-                    isStreaming={isStreaming}
-                    {...(meta?.durationMs !== undefined ? { durationMs: meta.durationMs } : {})}
-                    {...(meta?.error ? { error: meta.error } : {})}
-                  />
+                  <div key={msg.id} className="arp-turn-group">
+                    {turnToolRuns.length > 0 && (
+                      <div className="arp-tool-list">
+                        {turnToolRuns.map((tr) => (
+                          <ToolActivityCard key={tr.id} toolRun={tr} />
+                        ))}
+                      </div>
+                    )}
+                    <AssistantMessage
+                      message={msg}
+                      turn={turn}
+                      isStreaming={isStreaming}
+                      {...(meta?.durationMs !== undefined ? { durationMs: meta.durationMs } : {})}
+                      {...(meta?.error ? { error: meta.error } : {})}
+                    />
+                    {turnPatches.length > 0 &&
+                      onApprovePatch &&
+                      onRejectPatch &&
+                      onRequestRevertPatch && (
+                        <div className="arp-patch-list">
+                          {turnPatches.map((patch) => (
+                            <PatchReviewCard
+                              key={patch.id}
+                              patch={patch}
+                              mode={mode}
+                              resolving={resolvingPatch}
+                              onApprove={onApprovePatch}
+                              onReject={onRejectPatch}
+                              onRequestRevert={onRequestRevertPatch}
+                            />
+                          ))}
+                        </div>
+                      )}
+                  </div>
                 );
               })}
             </>

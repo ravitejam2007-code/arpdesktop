@@ -109,6 +109,12 @@ impl From<AppError> for ErrorEnvelope {
     }
 }
 
+impl From<rusqlite::Error> for AppError {
+    fn from(err: rusqlite::Error) -> Self {
+        Self::storage(format!("SQLite error: {err}"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

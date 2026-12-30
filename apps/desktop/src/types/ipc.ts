@@ -482,6 +482,111 @@ export interface GitDiffResponse {
   error_message: string | null;
 }
 
+export interface ToolRunRecord {
+  id: string;
+  turn_id: string;
+  tool_name: string;
+  input_summary: string;
+  status: ToolStatus;
+  started_at: string;
+  ended_at: string | null;
+  result_summary: string | null;
+  output_truncated: boolean;
+  exit_code: number | null;
+  error_code: string | null;
+}
+
+export interface PatchFileRecord {
+  id: string;
+  patch_id: string;
+  relative_path: string;
+  operation: PatchOperation;
+  unified_diff: string;
+  preimage_hash: string | null;
+  postimage_hash: string | null;
+  additions: number;
+  deletions: number;
+}
+
+export interface ApprovalRecord {
+  id: string;
+  session_id: string;
+  turn_id: string;
+  action_kind: ApprovalKind;
+  target_id: string;
+  action_hash: string;
+  status: ApprovalStatus;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface PatchRecord {
+  id: string;
+  turn_id: string;
+  session_id: string;
+  project_id: string;
+  description: string;
+  status: PatchStatus;
+  patch_hash: string;
+  outcome_summary: string | null;
+  created_at: string;
+  applied_at: string | null;
+  reverted_at: string | null;
+  files: PatchFileRecord[];
+  approval: ApprovalRecord | null;
+}
+
+export interface ToolRequestedPayload {
+  tool_run: ToolRunRecord;
+  call_id: string;
+}
+
+export interface ToolStartedPayload {
+  tool_run_id: string;
+  call_id: string;
+  tool_name: string;
+}
+
+export interface ToolCompletedPayload {
+  tool_run_id: string;
+  call_id: string;
+  tool_name: string;
+  result_summary: string;
+  output_truncated: boolean;
+}
+
+export interface ToolFailedPayload {
+  tool_run_id: string;
+  call_id: string;
+  tool_name: string;
+  status: ToolStatus;
+  error: ErrorEnvelope;
+}
+
+export interface ApprovalRequiredPayload {
+  approval_id: string;
+  action_hash: string;
+  kind: ApprovalKind;
+  patch_id: string;
+  files: PatchFileRecord[];
+}
+
+export interface ApprovalResolvedPayload {
+  approval_id: string;
+  action_hash: string;
+  decision: ApprovalDecision;
+  patch: PatchRecord;
+}
+
+export interface PatchProposedPayload {
+  patch: PatchRecord;
+}
+
+export interface PatchOutcomePayload {
+  patch: PatchRecord;
+  reason: string | null;
+}
+
 export type SessionEventEnvelope =
   | EventEnvelope<"session.status_changed", SessionStatusChangedPayload>
   | EventEnvelope<"session.compacted", SessionCompactedPayload>
@@ -492,7 +597,18 @@ export type SessionEventEnvelope =
   | EventEnvelope<"turn.completed", TurnCompletedPayload>
   | EventEnvelope<"turn.cancelled", TurnCancelledPayload>
   | EventEnvelope<"turn.interrupted", TurnInterruptedPayload>
-  | EventEnvelope<"turn.failed", TurnFailedPayload>;
+  | EventEnvelope<"turn.failed", TurnFailedPayload>
+  | EventEnvelope<"tool.requested", ToolRequestedPayload>
+  | EventEnvelope<"tool.started", ToolStartedPayload>
+  | EventEnvelope<"tool.completed", ToolCompletedPayload>
+  | EventEnvelope<"tool.failed", ToolFailedPayload>
+  | EventEnvelope<"approval.required", ApprovalRequiredPayload>
+  | EventEnvelope<"approval.resolved", ApprovalResolvedPayload>
+  | EventEnvelope<"patch.proposed", PatchProposedPayload>
+  | EventEnvelope<"patch.applied", PatchOutcomePayload>
+  | EventEnvelope<"patch.rejected", PatchOutcomePayload>
+  | EventEnvelope<"patch.reverted", PatchOutcomePayload>
+  | EventEnvelope<"patch.stale", PatchOutcomePayload>;
 
 export type ContextEntryKind = "file" | "folder";
 

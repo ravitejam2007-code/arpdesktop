@@ -100,6 +100,178 @@ impl FakeProvider {
                 },
             };
         }
+        let lower_prompt = request.prompt.to_ascii_lowercase();
+        let tool_steps = request
+            .messages
+            .iter()
+            .rev()
+            .take_while(|m| m.content.contains("<tool_result"))
+            .count();
+
+        if lower_prompt.contains("agent iteration limit") {
+            return FakeScenario::ToolCall {
+                preface: String::new(),
+                call_id: format!("fake-call-iter-{tool_steps}"),
+                tool_name: "list_files".to_string(),
+                arguments: serde_json::json!({ "relative_path": "" }),
+                usage: UsageStats {
+                    input_tokens: 15,
+                    output_tokens: 12,
+                    is_estimated: false,
+                },
+            };
+        }
+
+        if lower_prompt.contains("agent analyze") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-analyze-1".to_string(),
+                    tool_name: "list_files".to_string(),
+                    arguments: serde_json::json!({ "relative_path": "" }),
+                    usage: UsageStats {
+                        input_tokens: 18,
+                        output_tokens: 14,
+                        is_estimated: false,
+                    },
+                };
+            }
+            if tool_steps == 1 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-analyze-2".to_string(),
+                    tool_name: "read_file".to_string(),
+                    arguments: serde_json::json!({ "relative_path": "src/main.ts" }),
+                    usage: UsageStats {
+                        input_tokens: 26,
+                        output_tokens: 16,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "**Offline Agent Analysis (`FakeProvider`)**\n\nCompleted bounded read-only inspection via `list_files` and `read_file` on `src/main.ts` without modifying any workspace files.".to_string(),
+                usage: UsageStats { input_tokens: 34, output_tokens: 28, is_estimated: false },
+            };
+        }
+
+        if lower_prompt.contains("agent propose patch") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-patch-1".to_string(),
+                    tool_name: "read_file".to_string(),
+                    arguments: serde_json::json!({ "relative_path": "src/main.ts" }),
+                    usage: UsageStats {
+                        input_tokens: 20,
+                        output_tokens: 15,
+                        is_estimated: false,
+                    },
+                };
+            }
+            if tool_steps == 1 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-patch-2".to_string(),
+                    tool_name: "propose_patch".to_string(),
+                    arguments: serde_json::json!({
+                        "description": "Update greet() in src/main.ts",
+                        "files": [{
+                            "relative_path": "src/main.ts",
+                            "operation": "modify",
+                            "proposed_content": "export function greet(name: string): string {\n  return `Hello, ${name.trim()} from ARPCODE!`;\n}\n"
+                        }]
+                    }),
+                    usage: UsageStats {
+                        input_tokens: 32,
+                        output_tokens: 40,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Proposed a structured patch for `src/main.ts`. Review the diff and choose **Approve & Apply** or **Reject**.".to_string(),
+                usage: UsageStats { input_tokens: 40, output_tokens: 22, is_estimated: false },
+            };
+        }
+
+        if lower_prompt.contains("agent plan edit") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-plan-deny-1".to_string(),
+                    tool_name: "propose_patch".to_string(),
+                    arguments: serde_json::json!({
+                        "description": "Attempt edit in Plan mode",
+                        "files": [{
+                            "relative_path": "src/main.ts",
+                            "operation": "modify",
+                            "proposed_content": "// blocked\n"
+                        }]
+                    }),
+                    usage: UsageStats {
+                        input_tokens: 18,
+                        output_tokens: 18,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text:
+                    "Plan mode is strictly read-only; the backend rejected the mutation proposal."
+                        .to_string(),
+                usage: UsageStats {
+                    input_tokens: 24,
+                    output_tokens: 16,
+                    is_estimated: false,
+                },
+            };
+        }
+
+        if lower_prompt.contains("agent unknown tool") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-unknown-1".to_string(),
+                    tool_name: "nonexistent_tool".to_string(),
+                    arguments: serde_json::json!({}),
+                    usage: UsageStats {
+                        input_tokens: 14,
+                        output_tokens: 10,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Unknown tool was safely rejected by the tool registry.".to_string(),
+                usage: UsageStats {
+                    input_tokens: 20,
+                    output_tokens: 14,
+                    is_estimated: false,
+                },
+            };
+        }
+
+        if lower_prompt.contains("agent run command") {
+            if tool_steps == 0 {
+                return FakeScenario::ToolCall {
+                    preface: String::new(),
+                    call_id: "fake-runcmd-1".to_string(),
+                    tool_name: "run_command".to_string(),
+                    arguments: serde_json::json!({ "executable": "cmd" }),
+                    usage: UsageStats {
+                        input_tokens: 16,
+                        output_tokens: 12,
+                        is_estimated: false,
+                    },
+                };
+            }
+            return FakeScenario::Normal {
+                text: "Terminal command execution (`run_command`) is disabled in Slice 7 and scheduled for Slice 8.".to_string(),
+                usage: UsageStats { input_tokens: 22, output_tokens: 18, is_estimated: false },
+            };
+        }
+
         let preview: String = request.prompt.trim().chars().take(120).collect();
         let chunks = vec![
             "**Offline Test Output (`FakeProvider`)**\n\n".to_string(),

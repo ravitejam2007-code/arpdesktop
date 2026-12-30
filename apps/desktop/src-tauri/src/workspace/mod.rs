@@ -143,6 +143,18 @@ impl ProjectService {
         })
     }
 
+    pub fn get_project(&self, project_id: &str) -> Result<ProjectSummary, AppError> {
+        self.storage
+            .with_connection(|conn| query_project_by_id(conn, project_id))?
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::NotFound,
+                    format!("Project '{project_id}' not found."),
+                    false,
+                )
+            })
+    }
+
     pub fn get_active_project(&self) -> Result<ActiveProjectResponse, AppError> {
         let active_id = self
             .active_project_id
