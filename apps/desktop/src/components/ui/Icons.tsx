@@ -158,12 +158,12 @@ export function IconSettings({ className = "arp-icon" }: IconProps) {
       fill="none"
       aria-hidden="true"
     >
-      <circle cx="8" cy="8" r="2.25" stroke="currentColor" strokeWidth="1.25" />
+      <circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.25" />
       <path
-        d="M8 2v1.35M8 12.65V14M2 8h1.35M12.65 8H14M3.76 3.76l.95.95M11.29 11.29l.95.95M12.24 3.76l-.95.95M4.71 11.29l-.95.95"
+        d="M6.7 2.2h2.6l.35 1.35c.38.12.74.27 1.07.46l1.23-.69 1.84 1.84-.69 1.23c.19.33.34.69.46 1.07l1.35.35v2.6l-1.35.35c-.12.38-.27.74-.46 1.07l.69 1.23-1.84 1.84-1.23-.69c-.33.19-.69.34-1.07.46l-.35 1.35H6.7l-.35-1.35a4.9 4.9 0 0 1-1.07-.46l-1.23.69-1.84-1.84.69-1.23a4.9 4.9 0 0 1-.46-1.07L1.09 9.3V6.7l1.35-.35c.12-.38.27-.74.46-1.07l-.69-1.23 1.84-1.84 1.23.69c.33-.19.69-.34 1.07-.46L6.7 2.2Z"
         stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinecap="round"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
       />
     </svg>
   );

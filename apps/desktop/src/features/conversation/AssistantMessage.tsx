@@ -1,4 +1,4 @@
-import { BouncingDots, Pulse } from "loading-dev";
+import { BouncingDots } from "loading-dev";
 import type { ErrorEnvelope, MessageRecord, TurnRecord } from "../../types/ipc";
 import { CopyButton } from "./CopyButton";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -45,12 +45,6 @@ export function AssistantMessage({
           {isFake && (
             <span className="arp-offline-badge" title="Generated offline by FakeProvider">
               Offline Test
-            </span>
-          )}
-          {isStreaming && (
-            <span className="arp-turn-pill arp-turn-pill--streaming" role="status">
-              <Pulse size={12} />
-              Streaming
             </span>
           )}
           {!isStreaming && turn?.status === "cancelled" && (

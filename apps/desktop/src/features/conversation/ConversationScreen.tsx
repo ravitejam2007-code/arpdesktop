@@ -19,7 +19,8 @@ import type {
   ToolRunRecord,
   TurnRecord,
 } from "../../types/ipc";
-import { type SlashCommandId } from "../command-palette/commandRegistry";
+import { extractSlashCommandQuery, type SlashCommandId } from "../command-palette/commandRegistry";
+import { SlashCommandPopover } from "../command-palette/SlashCommandPopover";
 import { PromptComposer } from "../composer/PromptComposer";
 import { ContextPicker } from "../context/ContextPicker";
 import { ContextPreviewDialog } from "../context/ContextPreviewDialog";
@@ -133,6 +134,7 @@ export function ConversationScreen({
   onOpenCommandPalette,
   onOpenPatchHistory,
   onOpenCommandHistory,
+  onExecuteSlashCommand,
   onApprovePatch,
   onRejectPatch,
   onRequestRevertPatch,
@@ -148,6 +150,11 @@ export function ConversationScreen({
 }: ConversationScreenProps) {
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [dismissedSlashFor, setDismissedSlashFor] = useState<string | null>(null);
+  const [localModelSignal, setLocalModelSignal] = useState(0);
+
+  const slashQuery = extractSlashCommandQuery(draft);
+  const slashOpen = slashQuery !== null && dismissedSlashFor !== draft;
 
   const contextState = useContextState({
     activeProjectId: activeProject?.id ?? session.project_id,
@@ -201,6 +208,22 @@ export function ConversationScreen({
     if (trigger === "@") {
       setNotice(null);
       contextState.setPickerOpen(true);
+    }
+  };
+
+  const handleSelectSlashCommand = (commandId: SlashCommandId) => {
+    setDraft("");
+    setDismissedSlashFor(null);
+    if (onExecuteSlashCommand) {
+      onExecuteSlashCommand(commandId);
+      return;
+    }
+    if (commandId === "plan") {
+      onModeChange("plan");
+    } else if (commandId === "build") {
+      onModeChange("build");
+    } else if (commandId === "model") {
+      setLocalModelSignal((n) => n + 1);
     }
   };
 
@@ -354,7 +377,23 @@ export function ConversationScreen({
                 onClose={() => contextState.setPickerOpen(false)}
               />
             )}
-            modelOpenSignal={modelOpenSignal}
+            renderSlashPopover={(anchorRef) => (
+              <SlashCommandPopover
+                open={slashOpen}
+                triggerRef={anchorRef}
+                query={slashQuery ?? ""}
+                availabilityCtx={{
+                  hasProject: Boolean(activeProject),
+                  hasSession: true,
+                  messageCount: messages.length,
+                  isStreaming,
+                  compacting: false,
+                }}
+                onSelectCommand={handleSelectSlashCommand}
+                onClose={() => setDismissedSlashFor(draft)}
+              />
+            )}
+            modelOpenSignal={modelOpenSignal + localModelSignal}
             onTriggerShortcutHint={handleShortcutHint}
             onSubmit={handleSubmit}
             onStop={onStopGeneration}
