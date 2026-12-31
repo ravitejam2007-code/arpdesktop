@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { IconCheck, IconChevronDown, IconRefresh, IconSearch } from "../../components/ui/Icons";
 import { usePopoverPosition } from "../../hooks/usePopoverPosition";
 import type { ModelInfo, ProviderCatalogueResponse, ProviderId } from "../../types/ipc";
-import { formatContextWindow } from "../providers/providerStatusMeta";
+import { formatContextWindow, isFreeModel } from "../providers/providerStatusMeta";
 
 interface ModelSelectorProps {
   provider: ProviderId;
@@ -38,6 +38,7 @@ export function ModelSelector({
 }: ModelSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [freeOnly, setFreeOnly] = useState(false);
   const lastOpenSignalRef = useRef(openSignal);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -132,11 +133,12 @@ export function ModelSelector({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return models;
-    return models.filter(
-      (m) => m.model_id.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q)
-    );
-  }, [models, query]);
+    return models.filter((m) => {
+      if (freeOnly && !isFreeModel(m)) return false;
+      if (!q) return true;
+      return m.model_id.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q);
+    });
+  }, [models, query, freeOnly]);
 
   const availableModels = filtered.filter((m) => m.is_available && !m.is_deprecated);
   const unavailableModels = filtered.filter((m) => !m.is_available || m.is_deprecated);
@@ -166,6 +168,7 @@ export function ModelSelector({
         </div>
         <div className="arp-model-option-id">{m.model_id}</div>
         <div className="arp-model-caps">
+          {isFreeModel(m) && <span className="arp-cap-pill arp-cap-pill--free">Free</span>}
           {ctxText && <span className="arp-cap-pill">{ctxText}</span>}
           {m.supports_tools && <span className="arp-cap-pill">Tools</span>}
           {m.supports_streaming && <span className="arp-cap-pill">Stream</span>}
@@ -220,6 +223,16 @@ export function ModelSelector({
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </div>
+
+              <button
+                type="button"
+                className={`arp-mini-btn ${freeOnly ? "is-active" : ""}`}
+                aria-pressed={freeOnly}
+                title="Show only free-tier models"
+                onClick={() => setFreeOnly((prev) => !prev)}
+              >
+                <span>Free</span>
+              </button>
 
               <button
                 type="button"

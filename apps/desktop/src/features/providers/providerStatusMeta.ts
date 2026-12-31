@@ -1,4 +1,4 @@
-import type { ProviderConnectionState } from "../../types/ipc";
+import type { ModelInfo, ProviderConnectionState } from "../../types/ipc";
 
 export type StatusTone = "clean" | "warning" | "danger" | "muted";
 
@@ -80,6 +80,23 @@ export const CONNECTION_STATE_META: Record<ProviderConnectionState, ConnectionSt
 
 export function getConnectionMeta(state: ProviderConnectionState): ConnectionStateMeta {
   return CONNECTION_STATE_META[state] ?? CONNECTION_STATE_META.unknown_error;
+}
+
+export function isFreeModel(model: ModelInfo): boolean {
+  const idLower = model.model_id.toLowerCase();
+  const nameLower = model.display_name.toLowerCase();
+  if (idLower.endsWith(":free") || nameLower.includes("(free)")) {
+    return true;
+  }
+  if (
+    model.provider_id === "google" &&
+    (idLower.startsWith("gemini-2.5-flash") ||
+      idLower.startsWith("gemini-2.0-flash") ||
+      idLower.startsWith("gemma-"))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function formatContextWindow(tokens: number | null): string | null {

@@ -17,7 +17,7 @@ export function ComposerTextarea({
   onSubmit,
   onTriggerShortcutHint,
   disabled = false,
-  placeholder = "Ask anything, / for commands, @ for context...",
+  placeholder = "Ask anything...",
 }: ComposerTextareaProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -41,9 +41,7 @@ export function ComposerTextarea({
       return;
     }
 
-    if (event.key === "/" && value.trim().length === 0) {
-      onTriggerShortcutHint?.("/");
-    } else if (event.key === "@") {
+    if (event.key === "@") {
       onTriggerShortcutHint?.("@");
     }
   };

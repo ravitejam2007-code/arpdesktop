@@ -1,35 +1,35 @@
 :root {
-  /* Calibrated light-mode canvas & surfaces (docs/02-ux-ui-specification.md § 7) */
-  --app-bg: #f2f2f7;
-  --surface-primary: #ffffff;
-  --surface-secondary: #e9e9ef;
-  --surface-selected: #e5e5ec;
-  --surface-header: #fbfbfc;
+  /* Dark-theme One UI-inspired canvas & surfaces */
+  --app-bg: #0b0e14;
+  --surface-primary: #141923;
+  --surface-secondary: #1c2331;
+  --surface-selected: #263042;
+  --surface-header: #10151e;
 
   /* Borders & keyboard focus */
-  --border-subtle: #ececf1;
-  --border-strong: #d9daed;
-  --focus-ring: #1c1c1e;
+  --border-subtle: #232c3d;
+  --border-strong: #334155;
+  --focus-ring: #60a5fa;
 
   /* Typography colors */
-  --text-primary: #1c1c1e;
-  --text-secondary: #67696c;
-  --text-muted: #76767e;
-  --text-inverse: #ffffff;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-inverse: #0b0e14;
 
   /* Action accents & semantic statuses */
-  --accent: #1c1c1e;
-  --accent-hover: #2c2c2e;
-  --success: #156d4e;
-  --success-bright: #2b7b5f;
-  --warning: #c96f30;
-  --danger: #ca3f4d;
+  --accent: #e2e8f0;
+  --accent-hover: #ffffff;
+  --success: #34d399;
+  --success-bright: #10b981;
+  --warning: #fbbf24;
+  --danger: #f87171;
 
   /* Diff semantics */
-  --diff-add-text: #2b7b5f;
-  --diff-add-bg: rgba(43, 123, 95, 0.08);
-  --diff-del-text: #ca3f4d;
-  --diff-del-bg: rgba(202, 63, 77, 0.08);
+  --diff-add-text: #34d399;
+  --diff-add-bg: rgba(52, 211, 153, 0.12);
+  --diff-del-text: #f87171;
+  --diff-del-bg: rgba(248, 113, 113, 0.12);
 
   /* Typography scale */
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;

@@ -56,14 +56,8 @@ export function SessionHistory({
   };
 
   return (
-    <div
-      className="arp-drawer-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <aside className="arp-history-drawer" role="dialog" aria-label="Session history">
+    <div className="arp-drawer-backdrop">
+      <aside className="arp-history-drawer" role="complementary" aria-label="Session history">
         <div className="arp-history-header">
           <h2 className="arp-history-title">Sessions</h2>
           <div className="arp-history-header-actions">
@@ -93,9 +87,7 @@ export function SessionHistory({
           {loading ? (
             <div className="arp-empty-state">Loading conversations…</div>
           ) : sessions.length === 0 ? (
-            <div className="arp-empty-state">
-              No saved conversations yet. Start a prompt from Home to create one.
-            </div>
+            <div className="arp-empty-state">No conversations yet.</div>
           ) : (
             sessions.map((item) => {
               const isActive = item.id === activeSessionId;

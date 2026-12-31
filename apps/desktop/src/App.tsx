@@ -55,7 +55,7 @@ function AppShell() {
 
   const [homeMode, setHomeMode] = useState<AgentMode>("build");
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialProvider, setSettingsInitialProvider] = useState<ProviderId>("anthropic");
 
@@ -187,6 +187,27 @@ function AppShell() {
         return;
       }
 
+      // Pressing '/' or '\' outside an input/textarea directly opens the search bar
+      const targetEl = event.target as HTMLElement | null;
+      const inEditable =
+        targetEl !== null &&
+        (targetEl.tagName === "INPUT" ||
+          targetEl.tagName === "TEXTAREA" ||
+          targetEl.tagName === "SELECT" ||
+          targetEl.isContentEditable);
+
+      if (
+        !inEditable &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        (event.key === "/" || event.key === "\\")
+      ) {
+        event.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+
       const mod = event.ctrlKey || event.metaKey;
       if (!mod || event.altKey) return;
 
@@ -198,8 +219,7 @@ function AppShell() {
       }
 
       // Secondary command shortcuts only fire when no modal/palette overlay is open
-      const overlayOpen =
-        paletteOpen || diffOpen || compactOpen || settingsOpen || historyOpen || diagnosticsOpen;
+      const overlayOpen = paletteOpen || diffOpen || compactOpen || settingsOpen || diagnosticsOpen;
       if (overlayOpen) return;
 
       if (key === "b" && !sessionState.isStreaming) {
@@ -342,7 +362,7 @@ function AppShell() {
           onCloseProject={() => void workspace.closeActiveProject()}
           onToggleHistory={() => {
             void sessionState.refreshSessions(workspace.activeProject?.id ?? null);
-            setHistoryOpen(true);
+            setHistoryOpen((prev) => !prev);
           }}
           onNewConversation={sessionState.startNewConversation}
           onGoHome={sessionState.startNewConversation}
@@ -388,7 +408,7 @@ function AppShell() {
           onExecuteSlashCommand={executeSlashCommand}
           onToggleHistory={() => {
             void sessionState.refreshSessions(workspace.activeProject?.id ?? null);
-            setHistoryOpen(true);
+            setHistoryOpen((prev) => !prev);
           }}
           onOpenSettingsExternal={openSettingsFor}
           onStartConversation={sessionState.createAndSend}

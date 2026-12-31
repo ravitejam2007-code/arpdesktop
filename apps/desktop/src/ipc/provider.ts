@@ -70,6 +70,20 @@ export async function listProviderModels(
   }
 }
 
+export async function listProviderFreeModels(
+  providerId: ProviderId,
+  refresh = true
+): Promise<ProviderCatalogueResponse> {
+  try {
+    return await invoke<ProviderCatalogueResponse>("provider_list_free_models", {
+      providerId,
+      refresh,
+    });
+  } catch (err) {
+    throw normalizeIpcError(err);
+  }
+}
+
 export async function getAppSettings(): Promise<AppSettings> {
   try {
     return await invoke<AppSettings>("settings_get");

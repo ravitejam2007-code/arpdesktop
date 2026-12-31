@@ -18,6 +18,7 @@ export {
 export {
   deleteProviderCredential,
   getAppSettings,
+  listProviderFreeModels,
   listProviderModels,
   listProviders,
   saveProviderCredential,

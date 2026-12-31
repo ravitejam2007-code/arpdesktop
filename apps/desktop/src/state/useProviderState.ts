@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   deleteProviderCredential,
+  listProviderFreeModels,
   listProviderModels,
   listProviders,
   normalizeIpcError,
@@ -37,6 +38,7 @@ export interface ProviderActions {
   selectProvider: (providerId: ProviderId) => Promise<void>;
   selectModel: (modelId: string) => Promise<void>;
   refreshModels: (providerId?: ProviderId) => Promise<void>;
+  fetchFreeModels: (providerId?: ProviderId) => Promise<ModelInfo[]>;
   saveCredential: (providerId: ProviderId, apiKey: string) => Promise<boolean>;
   deleteCredential: (providerId: ProviderId) => Promise<boolean>;
   testConnection: (providerId: ProviderId) => Promise<void>;
@@ -246,6 +248,31 @@ export function useProviderState(): ProviderState & ProviderActions {
     [loadModelsForProvider]
   );
 
+  const fetchFreeModels = useCallback(
+    async (providerOverride?: ProviderId): Promise<ModelInfo[]> => {
+      const target = providerOverride ?? selectedProviderRef.current;
+      setError(null);
+      setRefreshingModels(true);
+      try {
+        const res = await listProviderFreeModels(target, true);
+        if (target === selectedProviderRef.current && res.models.length > 0) {
+          setModels((prev) => {
+            const byId = new Map(prev.map((m) => [m.model_id, m]));
+            for (const fm of res.models) byId.set(fm.model_id, fm);
+            return Array.from(byId.values());
+          });
+        }
+        return res.models;
+      } catch (err) {
+        setError(normalizeIpcError(err));
+        return [];
+      } finally {
+        setRefreshingModels(false);
+      }
+    },
+    []
+  );
+
   const saveCredential = useCallback(
     async (providerId: ProviderId, apiKey: string): Promise<boolean> => {
       setSavingProvider(providerId);
@@ -332,6 +359,7 @@ export function useProviderState(): ProviderState & ProviderActions {
     selectProvider,
     selectModel,
     refreshModels,
+    fetchFreeModels,
     saveCredential,
     deleteCredential,
     testConnection,

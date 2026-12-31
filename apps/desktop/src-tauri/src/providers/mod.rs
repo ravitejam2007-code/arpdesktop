@@ -121,6 +121,24 @@ pub struct ModelInfo {
     pub is_available: bool,
 }
 
+/// Returns `true` when a model is offered on a free tier (`:free`, zero-cost OpenRouter pricing,
+/// or Google Gemini free-tier flash/gemma models).
+pub fn is_free_model(model: &ModelInfo) -> bool {
+    let id_lower = model.model_id.to_ascii_lowercase();
+    let name_lower = model.display_name.to_ascii_lowercase();
+    if id_lower.ends_with(":free") || name_lower.contains("(free)") {
+        return true;
+    }
+    if model.provider_id == ProviderId::Google
+        && (id_lower.starts_with("gemini-2.5-flash")
+            || id_lower.starts_with("gemini-2.0-flash")
+            || id_lower.starts_with("gemma-"))
+    {
+        return true;
+    }
+    false
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub struct ProviderCapabilities {

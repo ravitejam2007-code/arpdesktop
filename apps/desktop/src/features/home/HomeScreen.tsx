@@ -4,8 +4,7 @@ import { useContextState } from "../../state/useContextState";
 import { useProviderState } from "../../state/useProviderState";
 import { useWorkspaceState } from "../../state/useWorkspaceState";
 import type { AgentMode, ContextAttachmentInput, ErrorEnvelope, ProviderId } from "../../types/ipc";
-import { extractSlashCommandQuery, type SlashCommandId } from "../command-palette/commandRegistry";
-import { SlashCommandPopover } from "../command-palette/SlashCommandPopover";
+import type { SlashCommandId } from "../command-palette/commandRegistry";
 import { PromptComposer } from "../composer/PromptComposer";
 import { ContextPicker } from "../context/ContextPicker";
 import { ContextPreviewDialog } from "../context/ContextPreviewDialog";
@@ -97,11 +96,6 @@ export function HomeScreen(props: HomeScreenProps = {}) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialProvider, setSettingsInitialProvider] = useState<ProviderId>("anthropic");
   const [provisionalNotice, setProvisionalNotice] = useState<string | null>(null);
-  const [dismissedSlashFor, setDismissedSlashFor] = useState<string | null>(null);
-  const [localModelSignal, setLocalModelSignal] = useState(0);
-
-  const slashQuery = extractSlashCommandQuery(prompt);
-  const slashOpen = slashQuery !== null && dismissedSlashFor !== prompt;
 
   const contextState = useContextState({
     activeProjectId: activeProject?.id ?? null,
@@ -188,28 +182,6 @@ export function HomeScreen(props: HomeScreenProps = {}) {
     if (trigger === "@") {
       setProvisionalNotice(null);
       contextState.setPickerOpen(true);
-      return;
-    }
-    setProvisionalNotice(null);
-    setDismissedSlashFor(null);
-    if (!prompt.startsWith("/")) {
-      setPrompt("/");
-    }
-  };
-
-  const handleSelectSlashCommand = (commandId: SlashCommandId) => {
-    setPrompt("");
-    setDismissedSlashFor(null);
-    if (props.onExecuteSlashCommand) {
-      props.onExecuteSlashCommand(commandId);
-      return;
-    }
-    if (commandId === "plan") {
-      setMode("plan");
-    } else if (commandId === "build") {
-      setMode("build");
-    } else if (commandId === "model") {
-      setLocalModelSignal((n) => n + 1);
     }
   };
 
@@ -346,23 +318,7 @@ export function HomeScreen(props: HomeScreenProps = {}) {
               onClose={() => contextState.setPickerOpen(false)}
             />
           )}
-          renderSlashPopover={(anchorRef) => (
-            <SlashCommandPopover
-              open={slashOpen}
-              triggerRef={anchorRef}
-              query={slashQuery ?? ""}
-              availabilityCtx={{
-                hasProject: Boolean(activeProject),
-                hasSession: false,
-                messageCount: 0,
-                isStreaming: false,
-                compacting: false,
-              }}
-              onSelectCommand={handleSelectSlashCommand}
-              onClose={() => setDismissedSlashFor(prompt)}
-            />
-          )}
-          modelOpenSignal={(props.modelOpenSignal ?? 0) + localModelSignal}
+          modelOpenSignal={props.modelOpenSignal ?? 0}
           onTriggerShortcutHint={handleShortcutHint}
           onSubmit={handleSubmit}
           canSubmit={canSubmit}

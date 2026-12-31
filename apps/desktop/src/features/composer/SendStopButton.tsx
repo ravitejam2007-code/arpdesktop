@@ -36,9 +36,6 @@ export function SendStopButton({
 
   return (
     <div className="arp-send-group">
-      <span className="arp-enter-hint" aria-hidden="true">
-        ↵ Enter
-      </span>
       <button
         type="button"
         className="arp-send-btn"

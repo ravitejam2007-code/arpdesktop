@@ -88,6 +88,19 @@ pub async fn provider_list_models(
 }
 
 #[tauri::command]
+pub async fn provider_list_free_models(
+    state: State<'_, AppState>,
+    provider_id: ProviderId,
+    refresh: Option<bool>,
+) -> Result<ProviderCatalogueResponse, ErrorEnvelope> {
+    let mgr = state.providers.clone();
+    let cancel = state.shutdown_token.child_token();
+    mgr.list_free_models(provider_id, refresh.unwrap_or(true), cancel)
+        .await
+        .map_err(ErrorEnvelope::from)
+}
+
+#[tauri::command]
 pub async fn settings_get(state: State<'_, AppState>) -> Result<AppSettings, ErrorEnvelope> {
     let mgr = state.providers.clone();
     tokio::task::spawn_blocking(move || mgr.get_settings())

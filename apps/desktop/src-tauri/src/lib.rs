@@ -136,6 +136,7 @@ pub fn run() {
             commands::provider::provider_delete_credential,
             commands::provider::provider_test_connection,
             commands::provider::provider_list_models,
+            commands::provider::provider_list_free_models,
             commands::provider::settings_get,
             commands::provider::settings_update,
             commands::session::session_create,

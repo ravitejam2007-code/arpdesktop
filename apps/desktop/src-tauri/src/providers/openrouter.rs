@@ -129,11 +129,30 @@ impl ChatProvider for OpenRouterProvider {
                     let Some(id) = item.get("id").and_then(|v| v.as_str()) else {
                         continue;
                     };
-                    let name = item
+                    let base_name = item
                         .get("name")
                         .and_then(|v| v.as_str())
                         .unwrap_or(id)
                         .to_string();
+                    let prompt_zero = item
+                        .pointer("/pricing/prompt")
+                        .and_then(|v| v.as_str())
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .is_some_and(|p| p == 0.0);
+                    let completion_zero = item
+                        .pointer("/pricing/completion")
+                        .and_then(|v| v.as_str())
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .is_some_and(|p| p == 0.0);
+                    let name = if prompt_zero
+                        && completion_zero
+                        && !id.ends_with(":free")
+                        && !base_name.to_ascii_lowercase().contains("(free)")
+                    {
+                        format!("{base_name} (Free)")
+                    } else {
+                        base_name
+                    };
                     let context_window = item
                         .get("context_length")
                         .and_then(|v| v.as_u64())

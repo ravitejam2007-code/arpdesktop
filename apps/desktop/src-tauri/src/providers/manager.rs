@@ -683,6 +683,19 @@ impl ProviderManager {
         })
     }
 
+    /// Fetches/refreshes models from the BYOK provider and returns only free-tier models
+    /// (`:free`, zero-cost OpenRouter pricing, or Gemini free-tier models).
+    pub async fn list_free_models(
+        &self,
+        provider_id: ProviderId,
+        refresh: bool,
+        cancel: CancellationToken,
+    ) -> Result<ProviderCatalogueResponse, AppError> {
+        let mut resp = self.list_models(provider_id, refresh, cancel).await?;
+        resp.models.retain(super::is_free_model);
+        Ok(resp)
+    }
+
     pub fn get_settings(&self) -> Result<AppSettings, AppError> {
         self.storage.with_connection(|conn| {
             let raw_selected: ProviderId = conn

@@ -279,9 +279,7 @@ describe("HomeScreen & Shared PromptComposer (Slice 2)", () => {
     render(<HomeScreen />);
 
     expect(screen.getByRole("heading", { name: "ARPCODE" })).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText("Ask anything, / for commands, @ for context...")
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Ask anything...")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(
