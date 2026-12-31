@@ -2,6 +2,15 @@
 
 All notable changes to ARPCODE Desktop are documented in this file.
 
+## [0.2.0] — 2026-12-31
+
+### Added
+- **BYOK Free Model Discovery:** Added dynamic free-tier model discovery across configured providers (including OpenRouter) and updated `ModelSelector` / provider state.
+- **Dark Theme & Floating Sidebar:** Updated global design tokens for dark theme styling, floating sidebar layout, and direct search shortcut.
+
+### Fixed
+- **UI Controls & Slash Commands:** Refined header controls, settings gear icon, and single-slash command handling across `HomeScreen` and `ConversationScreen`.
+
 ## [0.1.0] — 2026-12-30 (Internal Release Candidate)
 
 ### Added
