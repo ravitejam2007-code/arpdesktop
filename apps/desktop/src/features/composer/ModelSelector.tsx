@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconCheck, IconChevronDown, IconRefresh, IconSearch } from "../../components/ui/Icons";
 import { usePopoverPosition } from "../../hooks/usePopoverPosition";
@@ -191,6 +192,7 @@ export function ModelSelector({
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
       >
+        {(loading || refreshing) && <Arc size={12} />}
         <span className="arp-pill-trigger-label">{triggerText}</span>
         <IconChevronDown className="arp-pill-chevron" />
       </button>

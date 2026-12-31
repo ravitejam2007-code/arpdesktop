@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useEffect } from "react";
 import { IconClose, IconRefresh } from "../../components/ui/Icons";
 import type { ErrorEnvelope, GitDiffResponse } from "../../types/ipc";
@@ -77,7 +78,10 @@ export function GitDiffDialog({
             </span>
           </div>
         ) : loading && !diff ? (
-          <div className="arp-empty-state">Inspecting Git working tree…</div>
+          <div className="arp-empty-state arp-loading-inline">
+            <Arc size={16} />
+            <span>Inspecting Git working tree…</span>
+          </div>
         ) : !diff ? (
           <div className="arp-empty-state">No workspace selected.</div>
         ) : diff.availability !== "repository" ? (

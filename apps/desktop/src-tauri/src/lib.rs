@@ -75,12 +75,20 @@ pub fn run() {
             #[cfg(not(debug_assertions))]
             let cred_store: Arc<dyn credentials::CredentialStore> =
                 Arc::new(WindowsCredentialStore::default());
+            #[cfg(debug_assertions)]
             let adapters: Vec<Arc<dyn ChatProvider>> = vec![
                 Arc::new(AnthropicProvider::new(http.clone())),
                 Arc::new(OpenRouterProvider::new(http.clone())),
                 Arc::new(OpenAIProvider::new(http.clone())),
                 Arc::new(GeminiProvider::new(http)),
                 Arc::new(fake_provider.clone()),
+            ];
+            #[cfg(not(debug_assertions))]
+            let adapters: Vec<Arc<dyn ChatProvider>> = vec![
+                Arc::new(AnthropicProvider::new(http.clone())),
+                Arc::new(OpenRouterProvider::new(http.clone())),
+                Arc::new(OpenAIProvider::new(http.clone())),
+                Arc::new(GeminiProvider::new(http)),
             ];
             let providers = ProviderManager::new(storage.clone(), cred_store, adapters)
                 .map_err(|e| std::io::Error::other(e.to_string()))?;

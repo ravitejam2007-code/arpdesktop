@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { IconHistory, IconPlus, IconSearch, IconSettings } from "../../components/ui/Icons";
 import type { ProviderConnectionState, SessionSummary, TurnRecord } from "../../types/ipc";
 import { getConnectionMeta } from "../providers/providerStatusMeta";
@@ -96,7 +97,11 @@ export function ConversationHeader({
 
       <div className="arp-conv-header-right">
         <span className={`arp-header-status arp-header-status--${status.tone}`} role="status">
-          <span className={`arp-status-dot arp-status-dot--${status.tone}`} aria-hidden="true" />
+          {status.label === "Working" ? (
+            <Arc size={12} />
+          ) : (
+            <span className={`arp-status-dot arp-status-dot--${status.tone}`} aria-hidden="true" />
+          )}
           <span>{status.label}</span>
         </span>
 

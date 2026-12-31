@@ -176,7 +176,12 @@ function AppShell() {
   // Centralized global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "d") {
+      if (
+        (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV &&
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "d"
+      ) {
         event.preventDefault();
         setDiagnosticsOpen((prev) => !prev);
         return;

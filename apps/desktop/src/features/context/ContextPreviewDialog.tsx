@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useEffect } from "react";
 import { IconClose, IconTrash } from "../../components/ui/Icons";
 import type { ContextPreviewResponse, ProviderId } from "../../types/ipc";
@@ -74,7 +75,10 @@ export function ContextPreviewDialog({
         </div>
 
         {loading && !preview ? (
-          <div className="arp-empty-state">Resolving attached workspace files…</div>
+          <div className="arp-empty-state arp-loading-inline">
+            <Arc size={16} />
+            <span>Resolving attached workspace files…</span>
+          </div>
         ) : !preview ? (
           <div className="arp-empty-state">No context attachments selected.</div>
         ) : (

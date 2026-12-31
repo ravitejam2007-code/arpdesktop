@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconFolder, IconSearch } from "../../components/ui/Icons";
 import type {
@@ -244,7 +245,10 @@ export function CommandPalette({
               <span>{contextError.message}</span>
             </div>
           ) : contextSearching && contextResults.length === 0 ? (
-            <div className="arp-empty-state">Searching workspace…</div>
+            <div className="arp-empty-state arp-loading-inline">
+              <Arc size={14} />
+              <span>Searching workspace…</span>
+            </div>
           ) : contextResults.length === 0 ? (
             <div className="arp-empty-state">
               {contextQuery.trim()

@@ -4,8 +4,11 @@ use tauri::{AppHandle, State};
 use crate::app_state::AppState;
 use crate::domain::{PLANNED_EVENT_KINDS, PLANNED_IPC_COMMANDS};
 use crate::errors::ErrorEnvelope;
-use crate::events::{emit_foundation_event, EventEnvelope};
+#[cfg(debug_assertions)]
+use crate::events::emit_foundation_event;
+use crate::events::EventEnvelope;
 use crate::providers::ChatProvider;
+#[cfg(debug_assertions)]
 use crate::security::validate_non_empty_trimmed;
 use crate::storage::DbVerificationSummary;
 
@@ -124,30 +127,42 @@ pub async fn foundation_trigger_roundtrip_event(
     state: State<'_, AppState>,
     label: String,
 ) -> Result<EventEnvelope<FoundationRoundtripPayload>, ErrorEnvelope> {
-    let validated =
-        validate_non_empty_trimmed("label", &label, 120).map_err(ErrorEnvelope::from)?;
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = (app, state, label);
+        return Err(ErrorEnvelope::from(crate::errors::AppError::new(
+            crate::errors::ErrorCode::PermissionDenied,
+            "Test round-trip diagnostic IPC is disabled in release builds.",
+            false,
+        )));
+    }
+    #[cfg(debug_assertions)]
+    {
+        let validated =
+            validate_non_empty_trimmed("label", &label, 120).map_err(ErrorEnvelope::from)?;
 
-    let payload = FoundationRoundtripPayload {
-        label: validated.clone(),
-        message: format!("Rust emitted sequenced round-trip event for '{validated}'"),
-        backend_component: "arpcode_desktop_lib::commands::foundation".to_string(),
-    };
+        let payload = FoundationRoundtripPayload {
+            label: validated.clone(),
+            message: format!("Rust emitted sequenced round-trip event for '{validated}'"),
+            backend_component: "arpcode_desktop_lib::commands::foundation".to_string(),
+        };
 
-    let envelope = emit_foundation_event(
-        &app,
-        &state.seq,
-        "foundation-session",
-        Some("foundation-turn".to_string()),
-        "foundation.roundtrip",
-        payload,
-    )
-    .map_err(ErrorEnvelope::from)?;
+        let envelope = emit_foundation_event(
+            &app,
+            &state.seq,
+            "foundation-session",
+            Some("foundation-turn".to_string()),
+            "foundation.roundtrip",
+            payload,
+        )
+        .map_err(ErrorEnvelope::from)?;
 
-    tracing::info!(
-        event_id = %envelope.event_id,
-        sequence = envelope.sequence,
-        "foundation_trigger_roundtrip_event emitted"
-    );
+        tracing::info!(
+            event_id = %envelope.event_id,
+            sequence = envelope.sequence,
+            "foundation_trigger_roundtrip_event emitted"
+        );
 
-    Ok(envelope)
+        Ok(envelope)
+    }
 }

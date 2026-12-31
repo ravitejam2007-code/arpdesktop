@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useEffect } from "react";
 import { IconClose } from "../../components/ui/Icons";
 import type { ErrorEnvelope, ProviderId, SessionSummaryRecord } from "../../types/ipc";
@@ -112,8 +113,13 @@ export function CompactionDialog({
 
         <div className="arp-actions">
           {compacting ? (
-            <button type="button" className="arp-btn arp-btn--secondary" onClick={onCancel}>
-              Cancel compaction
+            <button
+              type="button"
+              className="arp-btn arp-btn--secondary arp-loading-inline"
+              onClick={onCancel}
+            >
+              <Arc size={14} />
+              <span>Cancel compaction</span>
             </button>
           ) : (
             <>

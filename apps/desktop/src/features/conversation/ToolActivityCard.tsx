@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import type { ToolRunRecord } from "../../types/ipc";
 
 interface ToolActivityCardProps {
@@ -43,8 +44,11 @@ export function ToolActivityCard({ toolRun }: ToolActivityCardProps) {
         </div>
         <div className="arp-tool-card-right">
           {toolRun.output_truncated && <span className="arp-diff-badge">Truncated</span>}
-          <span className={`arp-tool-status arp-tool-status--${statusMeta.tone}`}>
-            {statusMeta.label}
+          <span
+            className={`arp-tool-status arp-tool-status--${statusMeta.tone} arp-loading-inline`}
+          >
+            {(toolRun.status === "running" || toolRun.status === "approved") && <Arc size={11} />}
+            <span>{statusMeta.label}</span>
           </span>
         </div>
       </div>

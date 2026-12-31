@@ -1,7 +1,7 @@
 # ARPCODE Desktop — Engineering Blueprint
 
-**Prepared:** 25 December 2026 (Slice 8 Controlled Command Execution Verification: 30 December 2026)  
-**Status:** Stage 0–4 Slice 7 committed locally on `main` (`2734cc0`, preserving `9838511`..`40e733a`); Slice 8 Controlled Command Execution (`BUILD-010`, `BUILD-011`) implemented and verified offline via `FakeProvider`, unit/integration suites (`50` Rust + `3` host `--ignored` + `35` Vitest), `cargo audit` (`0` vulnerabilities), and desktop CDP E2E (uncommitted in working tree pending user approval). Gate E live cloud API smoke tests (`PROV-005`/`PROV-007`) remain open pending user-supplied API keys and explicit authorization.
+**Prepared:** 25 December 2026 (Stage 6 Release Candidate Verification: 30 December 2026)  
+**Status:** Stage 0–5 committed locally on `main` (`8622baf`); Stage 6 Windows Release Build (`arpcode-desktop.exe`, `10.58 MB`) & NSIS Installer (`ARPCODE_0.1.0_x64-setup.exe`, `3.52 MiB`) packaged and verified for Internal Release Candidate (uncommitted pending user approval). Gate E live cloud API smoke tests (`PROV-005`/`PROV-007`), formal Narrator/multi-DPI hardware checks (`REL-004`), and Authenticode signing remain open prior to public release. See [docs/installation-guide.md](docs/installation-guide.md) and [docs/user-guide.md](docs/user-guide.md).
 
 ## Purpose
 

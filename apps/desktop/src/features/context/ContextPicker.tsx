@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { IconClose, IconFolder, IconSearch } from "../../components/ui/Icons";
 import { usePopoverPosition } from "../../hooks/usePopoverPosition";
@@ -152,7 +153,10 @@ export function ContextPicker({
             <span>{error.message}</span>
           </div>
         ) : searching && results.length === 0 ? (
-          <div className="arp-empty-state">Searching workspace…</div>
+          <div className="arp-empty-state arp-loading-inline">
+            <Arc size={14} />
+            <span>Searching workspace…</span>
+          </div>
         ) : results.length === 0 ? (
           <div className="arp-empty-state">
             {query.trim()

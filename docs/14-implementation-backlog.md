@@ -116,12 +116,12 @@ Use these IDs to create issues/tasks in the actual project. Split tasks into sma
 - [x] REL-003 Complete reference visual/resize regression. *(Stage 5 verified 2026-12-30: `1920x1080`, `1366x768`, `1100x750`, `960x600`, `640x520` zero overflow; visual alignment across Slices 2–8.)*
 - [ ] REL-004 Complete accessibility audit. *(Keyboard/ARIA/focus verified; formal Narrator/NVDA & hardware DPI `125%`–`200%` pass open.)*
 - [x] REL-005 Measure performance baseline. *(Stage 5 verified 2026-12-30: `PERFORMANCE_BENCHMARK_REPORT.md` — `568 ms` cold start, `37 MB` idle RAM, `11 ms` file search.)*
-- [ ] REL-006 Complete Windows installer/upgrade/uninstall smoke test. *(Scheduled for Stage 6.)*
+- [x] REL-006 Complete Windows installer/upgrade/uninstall smoke test. *(Stage 6 verified 2026-12-30: `ARPCODE_0.1.0_x64-setup.exe` NSIS per-user clean install, upgrade, DB retention, uninstall, and reinstall verified; unsigned binary.)*
 - [ ] REL-007 Test other OSs before claiming support. *(Windows-first v1; macOS/Linux deferred.)*
-- [ ] REL-008 Write provider/data privacy disclosure.
-- [ ] REL-009 Prepare release checklist, changelog and known issues.
+- [x] REL-008 Write provider/data privacy disclosure. *(Completed 2026-12-30: `docs/user-guide.md`, `SECURITY.md`, and `ProviderSettingsDialog` BYOK billing/privacy disclosure.)*
+- [x] REL-009 Prepare release checklist, changelog and known issues. *(Completed 2026-12-30: `CHANGELOG.md`, `docs/installation-guide.md`, `docs/audits/STAGE_6_RELEASE_REPORT.md`, `RELEASE_CANDIDATE_READINESS_REPORT.md`.)*
 
-**Gate I:** all P0 pass, no critical/high finding, verified release package.
+**Gate I (Internal Release Candidate — 2026-12-30):** All P0 offline/desktop suites, security hardening, benchmarks, and NSIS installer lifecycle pass; public distribution remains pending Gate E live cloud tests (`PROV-005`/`007`), formal Narrator/DPI hardware pass (`REL-004`), and Authenticode signing.
 
 ## Vertical slices
 

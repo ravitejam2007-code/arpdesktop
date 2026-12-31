@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useState } from "react";
 import type { AgentMode, CommandExecutionRecord } from "../../types/ipc";
 import { CopyButton } from "./CopyButton";
@@ -153,7 +154,10 @@ export function CommandExecutionCard({
 
       {isRunning && (
         <div className="arp-patch-actions">
-          <span className="arp-patch-applied-note">Process running inside Windows Job Object…</span>
+          <span className="arp-patch-applied-note arp-loading-inline">
+            <Arc size={13} />
+            <span>Process running inside Windows Job Object…</span>
+          </span>
           <button
             type="button"
             className="arp-btn arp-btn--ghost"

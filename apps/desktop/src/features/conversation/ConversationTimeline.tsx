@@ -1,3 +1,4 @@
+import { Arc } from "loading-dev";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconArrowDown } from "../../components/ui/Icons";
 import type { TurnRuntimeMeta } from "../../state/sessionReducer";
@@ -119,7 +120,10 @@ export function ConversationTimeline({
       >
         <div className="arp-timeline-inner">
           {loading && messages.length === 0 ? (
-            <div className="arp-conv-empty">Loading conversation…</div>
+            <div className="arp-conv-empty arp-loading-inline">
+              <Arc size={16} />
+              <span>Loading conversation…</span>
+            </div>
           ) : messages.length === 0 ? (
             <div className="arp-conv-empty">
               <p className="arp-conv-empty-title">No messages yet</p>

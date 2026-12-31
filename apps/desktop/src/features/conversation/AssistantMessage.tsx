@@ -1,3 +1,4 @@
+import { BouncingDots, Pulse } from "loading-dev";
 import type { ErrorEnvelope, MessageRecord, TurnRecord } from "../../types/ipc";
 import { CopyButton } from "./CopyButton";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -48,7 +49,7 @@ export function AssistantMessage({
           )}
           {isStreaming && (
             <span className="arp-turn-pill arp-turn-pill--streaming" role="status">
-              <span className="arp-pulse-dot" aria-hidden="true" />
+              <Pulse size={12} />
               Streaming
             </span>
           )}
@@ -87,8 +88,9 @@ export function AssistantMessage({
           <MarkdownRenderer content={text} />
         </div>
       ) : isStreaming ? (
-        <div className="arp-thinking-placeholder" aria-live="polite">
-          Waiting for response…
+        <div className="arp-thinking-placeholder arp-loading-inline" aria-live="polite">
+          <BouncingDots size={18} />
+          <span>Waiting for response…</span>
         </div>
       ) : null}
 

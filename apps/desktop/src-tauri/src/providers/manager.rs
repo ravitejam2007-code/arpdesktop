@@ -161,12 +161,15 @@ impl ProviderManager {
                 .map_err(|e| AppError::storage(format!("Failed to start provider seed tx: {e}")))?;
 
             for provider_id in ProviderId::all() {
-                let adapter = self.adapters.get(&provider_id).ok_or_else(|| {
-                    AppError::internal(format!(
+                let Some(adapter) = self.adapters.get(&provider_id) else {
+                    if provider_id == ProviderId::Fake {
+                        continue;
+                    }
+                    return Err(AppError::internal(format!(
                         "Missing adapter during seed for {}",
                         provider_id.as_str()
-                    ))
-                })?;
+                    )));
+                };
                 let curated = curated_models_for_provider(provider_id);
                 let default_model = curated.first().map(|m| m.model_id.as_str());
                 let initial_status = if provider_id == ProviderId::Fake {
@@ -228,7 +231,19 @@ impl ProviderManager {
         let mut summaries = Vec::new();
 
         for provider_id in ProviderId::all() {
-            let adapter = self.adapter_for(provider_id)?;
+            let Some(adapter) = self.adapters.get(&provider_id).cloned() else {
+                if provider_id == ProviderId::Fake {
+                    continue;
+                }
+                return Err(AppError::new(
+                    ErrorCode::NotFound,
+                    format!(
+                        "No adapter registered for provider '{}'",
+                        provider_id.as_str()
+                    ),
+                    false,
+                ));
+            };
             let summary = self.reconcile_and_load_provider(provider_id, &adapter, &now)?;
             summaries.push(summary);
         }
@@ -670,7 +685,7 @@ impl ProviderManager {
 
     pub fn get_settings(&self) -> Result<AppSettings, AppError> {
         self.storage.with_connection(|conn| {
-            let selected_provider: ProviderId = conn
+            let raw_selected: ProviderId = conn
                 .query_row(
                     "SELECT value_json FROM settings WHERE key = ?1",
                     params![SETTINGS_PROVIDER_KEY],
@@ -680,6 +695,13 @@ impl ProviderManager {
                 .map_err(|e| AppError::storage(format!("Failed to read selected_provider: {e}")))?
                 .and_then(|raw| serde_json::from_str::<ProviderId>(&raw).ok())
                 .unwrap_or(ProviderId::Anthropic);
+            let selected_provider = if raw_selected == ProviderId::Fake
+                && !self.adapters.contains_key(&ProviderId::Fake)
+            {
+                ProviderId::Anthropic
+            } else {
+                raw_selected
+            };
 
             let mut map: BTreeMap<String, String> = conn
                 .query_row(
